@@ -105,6 +105,8 @@
   .type-toggle button.buy.on { background: var(--red); color: #fff; border-color: var(--red); }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .grid .wide { grid-column: span 2; }
+  .vat-auto { font-weight: normal; font-size: 12px; color: #6b7280; }
+  .vat-auto.manual { color: #b45309; }
   .vat-preview {
     margin-top: 12px; padding: 10px 12px; background: var(--bg); border-radius: 8px;
     font-size: 15px; color: var(--muted);
@@ -232,10 +234,6 @@
         <select id="fCategory"></select>
       </div>
       <div>
-        <label for="fAmount">금액 (부가세 포함, 원)</label>
-        <input type="text" id="fAmount" inputmode="numeric" placeholder="예: 110,000">
-      </div>
-      <div>
         <label for="fEvidence">증빙</label>
         <select id="fEvidence">
           <option value="tax">세금계산서</option>
@@ -244,6 +242,14 @@
           <option value="invoice">계산서 (면세)</option>
           <option value="none">증빙 없음</option>
         </select>
+      </div>
+      <div>
+        <label for="fSupply">공급가액 (원)</label>
+        <input type="text" id="fSupply" inputmode="numeric" placeholder="예: 100,000">
+      </div>
+      <div>
+        <label for="fVat">부가세액 (원) <span class="vat-auto" id="vatAutoTag"></span></label>
+        <input type="text" id="fVat" inputmode="numeric" placeholder="자동으로 10%">
       </div>
       <div>
         <label for="fPay">결제 방법</label>
@@ -453,12 +459,11 @@
   }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-  // 부가세 나누기: 일반과세자이고 증빙이 '계산서(면세)'가 아니면 합계를 공급가액과 부가세(10%)로 나눈다.
-  function splitVat(total, evidence) {
+  // 자동 부가세: 공급가액의 10% (원 미만은 버림). 면세사업자이거나 증빙이 '계산서(면세)'면 0원.
+  function autoVat(supply, evidence) {
     var taxType = state.business ? state.business.tax : "general";
-    if (evidence === "invoice" || taxType === "exempt") return { supply: total, vat: 0 };
-    var supply = Math.round(total / 1.1);
-    return { supply: supply, vat: total - supply };
+    if (evidence === "invoice" || taxType === "exempt") return 0;
+    return Math.floor(supply / 10);
   }
 
   // ---------- 기간 ----------
@@ -514,24 +519,44 @@
     updateVatPreview();
   }
 
+  // 공급가액을 넣으면 부가세액 칸을 10%로 채운다. 부가세액은 직접 고칠 수 있다.
+  function fillAutoVat() {
+    var supply = parseAmount($("fSupply").value);
+    var v = autoVat(supply, $("fEvidence").value);
+    $("fVat").value = supply ? num(v) : "";
+    updateVatPreview();
+  }
+
   function updateVatPreview() {
-    var total = parseAmount($("fAmount").value);
+    var supply = parseAmount($("fSupply").value);
+    var vat = parseAmount($("fVat").value);
     var ev = $("fEvidence").value;
     var p = $("vatPreview");
-    if (!total) {
-      p.innerHTML = "금액을 넣으면 <b>공급가액</b>과 <b>부가세</b>가 자동으로 나뉘어요.";
+    var tag = $("vatAutoTag");
+    if (!supply) {
+      tag.textContent = "";
+      p.innerHTML = "<b>공급가액</b>을 넣으면 <b>부가세액</b>이 10%로 자동으로 채워져요. 실제 금액과 다르면 부가세액 칸을 직접 고치세요.";
       return;
     }
-    var s = splitVat(total, ev);
+    var auto = autoVat(supply, ev);
     var extra = "";
-    if (formType === "buy" && ev === "none") extra = " · 증빙이 없으면 부가세 공제를 받기 어려워요.";
-    p.innerHTML = "합계 <b>" + won(total) + "</b> = 공급가액 <b>" + won(s.supply) + "</b> + 부가세 <b>" + won(s.vat) + "</b>" + extra;
+    if (vat !== auto) {
+      tag.textContent = "· 직접 고침";
+      tag.className = "vat-auto manual";
+      extra += " · 자동 계산(" + won(auto) + ")과 달라요.";
+    } else {
+      tag.textContent = "· 자동 10%";
+      tag.className = "vat-auto";
+    }
+    if (formType === "buy" && ev === "none" && vat) extra += " · 증빙이 없으면 부가세 공제를 받기 어려워요.";
+    p.innerHTML = "공급가액 <b>" + won(supply) + "</b> + 부가세 <b>" + won(vat) + "</b> = 합계 <b>" + won(supply + vat) + "</b>" + extra;
   }
 
   function resetForm() {
     editingId = null;
     $("fPartner").value = "";
-    $("fAmount").value = "";
+    $("fSupply").value = "";
+    $("fVat").value = "";
     $("fMemo").value = "";
     $("fEvidence").value = "tax";
     $("fPay").value = "transfer";
@@ -543,21 +568,21 @@
   }
 
   function saveEntry() {
-    var amount = parseAmount($("fAmount").value);
+    var supply = parseAmount($("fSupply").value);
+    var vat = parseAmount($("fVat").value);
     var date = $("fDate").value;
     if (!date) { toast("날짜를 넣어 주세요"); $("fDate").focus(); return; }
-    if (!amount) { toast("금액을 넣어 주세요"); $("fAmount").focus(); return; }
+    if (!supply) { toast("공급가액을 넣어 주세요"); $("fSupply").focus(); return; }
     var ev = $("fEvidence").value;
-    var s = splitVat(amount, ev);
     var entry = {
       id: editingId || newId(),
       type: formType,
       date: date,
       partner: $("fPartner").value.trim(),
       category: $("fCategory").value,
-      total: amount,
-      supply: s.supply,
-      vat: s.vat,
+      total: supply + vat,
+      supply: supply,
+      vat: vat,
       evidence: ev,
       pay: $("fPay").value,
       memo: $("fMemo").value.trim(),
@@ -589,7 +614,9 @@
     $("fDate").value = e.date;
     $("fPartner").value = e.partner;
     $("fCategory").value = e.category;
-    $("fAmount").value = num(e.total);
+    // 저장된 공급가액·부가세를 그대로 보여준다 (다시 계산하지 않음)
+    $("fSupply").value = num(e.supply);
+    $("fVat").value = num(e.vat);
     $("fEvidence").value = e.evidence;
     $("fPay").value = e.pay;
     $("fMemo").value = e.memo;
@@ -767,7 +794,7 @@
     state.business = { name: $("bName").value.trim(), kind: bizDraft.kind, tax: bizDraft.tax };
     save();
     $("bizModal").classList.remove("show");
-    updateVatPreview();
+    if (!editingId) fillAutoVat(); // 과세 유형이 바뀌었을 수 있으니 부가세를 다시 채움
     render();
     toast("사업자 정보를 저장했어요");
   }
@@ -832,13 +859,21 @@
   document.querySelectorAll(".type-toggle button").forEach(function (b) {
     b.addEventListener("click", function () { setFormType(b.dataset.type); });
   });
-  $("fAmount").addEventListener("input", function () {
+  // 공급가액을 넣거나 증빙을 바꾸면 부가세액을 10%로 다시 채운다
+  $("fSupply").addEventListener("input", function () {
     var n = parseAmount(this.value);
     this.value = n ? num(n) : "";
+    fillAutoVat();
+  });
+  $("fEvidence").addEventListener("change", fillAutoVat);
+  // 부가세액은 직접 고칠 수 있다
+  $("fVat").addEventListener("input", function () {
+    var n = parseAmount(this.value);
+    this.value = this.value.trim() === "" ? "" : num(n);
     updateVatPreview();
   });
-  $("fEvidence").addEventListener("change", updateVatPreview);
-  $("fAmount").addEventListener("keydown", function (e) { if (e.key === "Enter") saveEntry(); });
+  $("fSupply").addEventListener("keydown", function (e) { if (e.key === "Enter") saveEntry(); });
+  $("fVat").addEventListener("keydown", function (e) { if (e.key === "Enter") saveEntry(); });
   $("fMemo").addEventListener("keydown", function (e) { if (e.key === "Enter") saveEntry(); });
   $("btnSave").addEventListener("click", saveEntry);
   $("btnCancelEdit").addEventListener("click", resetForm);
