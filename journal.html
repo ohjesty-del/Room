@@ -88,6 +88,9 @@ tfoot td{font-weight:700;border-bottom:0}
 .pad{padding:18px}
 .muted{color:var(--muted)}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+tr.lhead td{background:#f3f5f9;font-weight:700;border-top:2px solid #d5dbe5}
+tr.lsub td{font-weight:700;background:#fafbfc}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#1d4ed8;cursor:pointer;text-decoration:underline}
 .entry{overflow:hidden}
 .ehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--sub);border-bottom:1px solid var(--line)}
 .ehead .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;min-width:0}
@@ -231,11 +234,11 @@ tfoot td{font-weight:700;border-bottom:0}
     <div class="stack">
       <h1 id="h-ledger">계정별 원장</h1>
       <div class="filters panel pad">
-        <div class="f"><label for="l-acct">계정과목 (코드·이름·초성으로 검색)</label><input id="l-acct" class="fld acombo" data-scope="ledger" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acctList" autocomplete="off" placeholder="예: 103, 보통, ㅂㅌ"></div>
+        <div class="f"><label for="l-acct">계정과목 (코드·이름·초성으로 검색, "전체 계정"을 고르면 모든 계정)</label><input id="l-acct" class="fld acombo" data-scope="ledger" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acctList" autocomplete="off" placeholder="예: 전체, 103, 보통, ㅂㅌ"></div>
       </div>
       <div class="panel scroll" style="border-radius:10px">
         <table style="min-width:720px">
-          <thead><tr><th>일자</th><th>전표번호</th><th>적요</th><th>거래처</th><th>상대계정</th><th class="drc" style="text-align:right">차변</th><th class="crc" style="text-align:right">대변</th><th style="text-align:right">잔액</th></tr></thead>
+          <thead><tr><th>일자</th><th>전표번호</th><th>적요</th><th>거래처</th><th>상대계정</th><th class="drc" style="text-align:right">차변</th><th class="crc" style="text-align:right">대변</th><th style="text-align:right" id="lBalH">잔액</th></tr></thead>
           <tbody id="lrows"></tbody>
           <tfoot><tr><td colspan="5">합계</td><td class="num drc" id="lDr"></td><td class="num crc" id="lCr"></td><td class="num" id="lBal"></td></tr></tfoot>
         </table>
@@ -956,15 +959,19 @@ tfoot td{font-weight:700;border-bottom:0}
   });
 
   // ---------- 계정별 원장 ----------
-  var ledgerCode = '103';
-  $('l-acct').value = BY[ledgerCode].label;
-  function renderLedger(){
-    var code = ledgerCode, a = BY[code], bal = 0, sd = 0, sc = 0, out = [], r = bar.range();
-    sorted().forEach(function(e){
+  // ledgerCode가 '*'이면 전체 계정: 거래가 있거나 이월 잔액이 있는 계정을 코드 순으로 모두 보여준다
+  var ALL_ACCT = { code:'*', name:'전체 계정', label:'전체 계정', cho:'ㅈㅊㄱㅈ', type:'모든 계정과목' };
+  function acctLabel(c){ return c==='*' ? ALL_ACCT.label : (BY[c] ? BY[c].label : ''); }
+  var ledgerCode = '*';
+  $('l-acct').value = acctLabel(ledgerCode);
+  // 한 계정의 원장 줄 (기간 전 = 전기이월)
+  function ledgerOf(code, r, list){
+    var a = BY[code], bal = 0, sd = 0, sc = 0, out = [];
+    list.forEach(function(e){
       var ls = e.lines||[];
       ls.forEach(function(l){
         if (l.acct!==code) return;
-        if (e.date < r.from){ bal += a.drNormal ? (l.dr||0)-(l.cr||0) : (l.cr||0)-(l.dr||0); return; } // 기간 전 = 전기이월
+        if (e.date < r.from){ bal += a.drNormal ? (l.dr||0)-(l.cr||0) : (l.cr||0)-(l.dr||0); return; }
         if (e.date > r.to) return;
         var others = ls.filter(function(o){ return o.acct!==code && ((l.dr && o.cr) || (l.cr && o.dr)); }).map(function(o){ return BY[o.acct]?BY[o.acct].name:o.acct; });
         var opp = others.length>1 ? '제좌' : (others[0]||'');
@@ -975,9 +982,39 @@ tfoot td{font-weight:700;border-bottom:0}
     });
     var open = bal - (a.drNormal ? sd-sc : sc-sd);
     if (open) out.unshift('<tr><td class="mono">'+esc(r.from)+'</td><td></td><td class="muted">전기이월 (기간 전 잔액)</td><td></td><td></td><td></td><td></td><td class="num">'+fmt0(open)+'</td></tr>');
-    $('lrows').innerHTML = out.length ? out.join('') : '<tr><td colspan="8" class="empty">이 기간에 이 계정의 거래가 없습니다.</td></tr>';
-    $('lDr').textContent = fmt0(sd); $('lCr').textContent = fmt0(sc); $('lBal').textContent = fmt0(bal);
+    return { rows: out, sd: sd, sc: sc, bal: bal };
   }
+  function renderLedger(){
+    var r = bar.range(), list = sorted();
+    if (ledgerCode !== '*'){
+      if (!BY[ledgerCode]){ ledgerCode = '*'; $('l-acct').value = acctLabel('*'); return renderLedger(); }
+      var g = ledgerOf(ledgerCode, r, list);
+      $('lrows').innerHTML = g.rows.length ? g.rows.join('') : '<tr><td colspan="8" class="empty">이 기간에 이 계정의 거래가 없습니다.</td></tr>';
+      $('lDr').textContent = fmt0(g.sd); $('lCr').textContent = fmt0(g.sc); $('lBal').textContent = fmt0(g.bal);
+      $('lBalH').textContent = '잔액';
+      return;
+    }
+    // 전체 계정: 계정마다 제목 줄 → 원장 줄 → 소계 줄
+    var used = {};
+    list.forEach(function(e){ (e.lines||[]).forEach(function(l){ if (e.date <= r.to && BY[l.acct]) used[l.acct] = 1; }); });
+    var out = [], td = 0, tc = 0;
+    ACCTS.filter(function(a){ return used[a.code]; }).forEach(function(a){
+      var g = ledgerOf(a.code, r, list);
+      if (!g.rows.length) return;
+      td += g.sd; tc += g.sc;
+      out.push('<tr class="lhead"><td colspan="8"><button type="button" class="linkbtn" data-lacct="'+a.code+'">'+esc(a.label)+'</button> <span class="muted">'+esc(a.type)+'</span></td></tr>');
+      out = out.concat(g.rows);
+      out.push('<tr class="lsub"><td colspan="5">'+esc(a.name)+' 소계</td><td class="num drc">'+fmt0(g.sd)+'</td><td class="num crc">'+fmt0(g.sc)+'</td><td class="num">'+fmt0(g.bal)+'</td></tr>');
+    });
+    $('lrows').innerHTML = out.length ? out.join('') : '<tr><td colspan="8" class="empty">이 기간에 거래가 있는 계정이 없습니다.</td></tr>';
+    $('lDr').textContent = fmt0(td); $('lCr').textContent = fmt0(tc); $('lBal').textContent = '';
+    $('lBalH').textContent = '잔액';
+  }
+  // 전체 계정 보기에서 계정 이름을 누르면 그 계정만 보기
+  $('lrows').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-lacct]'); if (!b) return;
+    ledgerCode = b.dataset.lacct; $('l-acct').value = acctLabel(ledgerCode); renderLedger();
+  });
 
   // ---------- 거래처원장 ----------
   // 관리항목(거래처)이 붙은 줄을 계정·거래처별로 모아 기초잔액(시작일 이전) → 기간 거래 → 잔액을 보여준다.
@@ -1056,7 +1093,7 @@ tfoot td{font-weight:700;border-bottom:0}
   }
   var combo = {input:null, items:[], active:0};
   var alist = $('acctList');
-  function comboPool(input){ return input.dataset.scope==='partner' ? partnerPool() : ACCTS; }
+  function comboPool(input){ var sc = input.dataset.scope; return sc==='partner' ? partnerPool() : sc==='ledger' ? [ALL_ACCT].concat(ACCTS) : ACCTS; }
   function comboCurrent(input){
     var sc = input.dataset.scope;
     if (sc==='ledger') return ledgerCode;
@@ -1073,7 +1110,7 @@ tfoot td{font-weight:700;border-bottom:0}
       var cur = comboCurrent(inp);
       alist.innerHTML = combo.items.map(function(a,i){
         return '<li role="option" id="ao-'+i+'" data-i="'+i+'" aria-selected="'+(i===combo.active)+'" class="aopt'+(i===combo.active?' on':'')+'">'+
-          '<span class="mono acode">'+a.code+'</span><span class="aname">'+esc(a.name)+(a.code===cur?' <span class="muted">(선택됨)</span>':'')+'</span><span class="atype">'+a.type+(a.mgmt?' · 거래처':'')+'</span></li>';
+          '<span class="mono acode">'+(a.code==='*'?'':a.code)+'</span><span class="aname">'+esc(a.name)+(a.code===cur?' <span class="muted">(선택됨)</span>':'')+'</span><span class="atype">'+a.type+(a.mgmt?' · 거래처':'')+'</span></li>';
       }).join('');
     }
     inp.setAttribute('aria-activedescendant', combo.items.length ? 'ao-'+combo.active : '');
@@ -1101,7 +1138,7 @@ tfoot td{font-weight:700;border-bottom:0}
     if (!document.body.contains(inp)) return;
     var c = comboCurrent(inp);
     if (inp.dataset.scope==='line' && !inp.value.trim() && c){ var tr = inp.closest('tr'); lines[+tr.dataset.i].acct=''; afterLineAcct(tr, ''); return; }
-    inp.value = BY[c] ? BY[c].label : '';
+    inp.value = acctLabel(c);
   }
   function afterLineAcct(tr, code){
     var a = BY[code];
