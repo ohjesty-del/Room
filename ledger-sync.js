@@ -31,7 +31,8 @@
     journalEntries: "easyLedger.journal.entries",
     journalAccounts: "easyLedger.journal.accounts",
     workOrders: "easyLedger.workOrders",
-    vatInputs: "easyLedger.vatInputs"   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
+    vatInputs: "easyLedger.vatInputs",
+    altMoves: "easyLedger.altMoves"   // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, itemCode, group, name, qty, unit, note } ] }   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
   var PAGES = [
@@ -268,6 +269,7 @@
     editUrl: function (entryId) { return "index.html#edit=" + encodeURIComponent(entryId); },
     // 작업지시서 수정 화면 주소
     woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
+    altEditUrl: function (moveId) { return "inventory.html#alt=" + encodeURIComponent(moveId); },
     // 매입매출장 거래가 '세금계산서(계산서) 미발행'인지. 미발행이면 입고·출고(재고수불)만 잡히고
     // 매출·매입(요약·부가세·일반분개장 자동 전표·원가 집계)에는 들어가지 않아요. 발행하면 매출·매입이 돼요.
     isPendingInvoice: function (e) { return !!e && e.taxInv === "pending" && (e.evidence === "tax" || e.evidence === "invoice"); },

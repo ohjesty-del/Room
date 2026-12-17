@@ -66,8 +66,20 @@
   .warn { background: var(--orange-soft); border: 1px solid #f5d9b0; border-radius: 8px; padding: 8px 12px; font-size: 14px; margin-bottom: 12px; }
   .rule td { white-space: normal; }
   a.edit { color: var(--blue); font-size: 13px; }
-  @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } }
-  @media print { .period button, .period .seg, .tabs, .filters, a.edit { display: none !important; } body { background: #fff; } }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+  button.primary:hover { background: #1652b5; }
+  button.danger { color: var(--red); }
+  .subtabs { display: flex; gap: 6px; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .subtabs button { padding: 6px 14px; font-size: 15px; }
+  .subtabs button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .agrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 12px; }
+  .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
+  .alt-msg { font-size: 14px; color: var(--green); margin-right: auto; }
+  .alt-msg.err { color: var(--red); }
+  .codebox { font-family: ui-monospace, Consolas, monospace; background: #eef2f6; border-radius: 8px; padding: 9px 10px; color: var(--muted); }
+  tr.editing td { background: #fff8e6; }
+  @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } .agrid { grid-template-columns: 1fr 1fr; } }
+  @media print { .period button, .period .seg, .tabs, .subtabs, .filters, a.edit, #altFormPanel, .noprint { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
@@ -78,8 +90,53 @@
 </header>
 
 <main>
+  <!-- 하위 메뉴 (주소 끝 #alt 로 대체입출고를 바로 열 수 있어요. #alt=ID 는 그 건 수정) -->
+  <div class="subtabs" id="subtabs">
+    <button data-sub="list">📦 수불 리스트</button>
+    <button data-sub="alt">🔁 대체입출고</button>
+  </div>
   <div id="periodBar"></div>
 
+  <!-- 재고수불리스트 > 대체입출고 -->
+  <div id="sub-alt" hidden>
+    <section class="panel" id="altFormPanel">
+      <h2 id="altFormTitle">대체입출고 입력</h2>
+      <div class="agrid">
+        <div><label>채번코드</label><div class="codebox" id="altCode">저장하면 자동</div></div>
+        <div><label for="altDate">일자</label><input type="date" id="altDate"></div>
+        <div><label for="altDir">입/출고</label>
+          <select id="altDir"><option value="in">대체입고</option><option value="out">대체출고</option></select></div>
+        <div><label for="altItemCode">품목코드</label><input type="text" id="altItemCode" list="altCodeList" placeholder="예: RM-001"></div>
+        <div><label for="altGroup">품목구분</label>
+          <select id="altGroup"><option>원재료</option><option>부재료</option><option>상품</option><option>제품</option><option>반제품</option></select></div>
+        <div><label for="altName">품목명</label><input type="text" id="altName" list="altNameList" placeholder="예: 딸기"></div>
+        <div><label for="altQty">수량</label><input type="text" id="altQty" inputmode="decimal" placeholder="예: 10"></div>
+        <div><label for="altUnit">단위 (선택)</label><input type="text" id="altUnit" list="altUnitList" placeholder="예: kg"></div>
+        <div style="grid-column: 1 / -1"><label for="altNote">비고</label><input type="text" id="altNote" placeholder="예: 원재료 → 상품 용도 변경, 견본 출고, 파손"></div>
+      </div>
+      <datalist id="altCodeList"></datalist><datalist id="altNameList"></datalist>
+      <datalist id="altUnitList"><option value="개"><option value="kg"><option value="g"><option value="L"><option value="mL"><option value="장"><option value="세트"><option value="박스"><option value="m"></datalist>
+      <div class="form-actions">
+        <span class="alt-msg" id="altMsg"></span>
+        <button id="altCancel" hidden>수정 취소</button>
+        <button class="primary" id="altSave">+ 저장</button>
+      </div>
+      <p class="note">채번코드는 <b>대체-연도-월-순번</b>(예: 대체-2026-12-001)으로 일자 기준 달마다 001번부터 붙어요. 한 번 붙은 번호는 바뀌지 않고, 지운 번호는 다시 쓰지 않아요. 품목코드를 예전에 쓴 코드로 고르면 품목구분·품목명·단위가 채워져요.</p>
+    </section>
+    <section class="panel">
+      <h2 id="altListTitle">대체입출고 리스트</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>채번코드</th><th>일자</th><th>입/출고</th><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="num">수량</th><th>단위</th><th>비고</th><th class="noprint"></th></tr></thead>
+          <tbody id="altRows"></tbody>
+        </table>
+      </div>
+      <p class="note">여기서 넣은 건은 📦 수불 리스트의 <b>대체입고·대체출고</b> 줄과 품목별 집계의 "대체" 칸에 바로 더해져요.</p>
+    </section>
+  </div>
+
+  <!-- 재고수불리스트 > 수불 리스트 -->
+  <div id="sub-list">
   <section class="panel">
     <h2 id="listTitle">수불 내역</h2>
     <div class="tabs" id="groupTabs"></div>
@@ -106,7 +163,7 @@
       </table>
     </div>
     <p class="note">
-      한 줄이 입고 또는 출고 한 건이에요. 고치려면 줄 오른쪽 "수정"을 누르세요. 원본 화면(매입매출장·작업지시서)의 수정 화면이 열리고, 고친 내용은 이 화면에 바로 반영돼요.
+      한 줄이 입고 또는 출고 한 건이에요. 고치려면 줄 오른쪽 "수정"을 누르세요. 원본 화면(매입매출장·작업지시서·대체입출고)의 수정 화면이 열리고, 고친 내용은 이 화면에 바로 반영돼요.
     </p>
   </section>
 
@@ -139,15 +196,16 @@
         <tbody>
           <tr><td rowspan="3"><b>정상입고</b></td><td><span class="tag buy">구매입고</span></td><td>상품, 원재료, 부재료</td><td>매입매출장 매입 (세금계산서 미발행 건 포함)</td></tr>
           <tr><td><span class="tag prodin">생산입고</span></td><td>제품, 반제품</td><td>작업지시서 생산량</td></tr>
-          <tr><td><span class="tag altin">대체입고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
+          <tr><td><span class="tag altin">대체입고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>🔁 대체입출고 (이 화면 하위 메뉴)</td></tr>
           <tr><td rowspan="3"><b>정상출고</b></td><td><span class="tag prodout">생산출고</span></td><td>원재료, 부재료, 반제품</td><td>작업지시서 투입 자재</td></tr>
           <tr><td><span class="tag sale">판매출고</span></td><td>상품, 제품, 반제품</td><td>매입매출장 매출 (세금계산서 미발행 건 포함)</td></tr>
-          <tr><td><span class="tag altout">대체출고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
+          <tr><td><span class="tag altout">대체출고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>🔁 대체입출고 (이 화면 하위 메뉴)</td></tr>
         </tbody>
       </table>
     </div>
     <p class="note">입고·출고는 세금계산서를 발행하기 전에도 수불에 잡혀요. 세금계산서를 발행하면 그때 매입·매출이 돼요 (매입매출장의 '세금계산서 발행/미발행' 칸).<br>판매도 되고 생산에 다시 투입도 되는 중간 제품은 회계 용어로 <b>반제품</b>이에요. 작업지시서에서 "재공품"으로 고른 것도 지금은 반제품 줄에 함께 더해요.</p>
   </section>
+  </div>
 </main>
 
 <!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
@@ -183,7 +241,15 @@
   // ---------- 원본 데이터 ----------
   var easy = { business: null, entries: [] };
   var orders = [];
+  var alt = { seq: {}, moves: [] };   // 대체입출고 원본 (easyLedger.altMoves)
   function reload() {
+    var a = LedgerSync.read(LedgerSync.KEYS.altMoves, null);
+    alt = (a && Array.isArray(a.moves)) ? a : { seq: {}, moves: [] };
+    if (!alt.seq || typeof alt.seq !== "object") alt.seq = {};
+    alt.moves.forEach(function (m) {   // 순번 기록이 실제 번호보다 작으면 맞춰 둔다
+      var n = altSeq(m), k = String(m.date).slice(0, 7);
+      if (n && (alt.seq[k] || 0) < n) alt.seq[k] = n;
+    });
     var d = LedgerSync.read(LedgerSync.KEYS.easy, null);
     easy = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
     var w = LedgerSync.read(LedgerSync.KEYS.workOrders, null);
@@ -234,7 +300,13 @@
       });
     });
 
-    // 대체입고·대체출고: 대체 입출고 페이지가 생기면 여기에 더해요 (준비 예정)
+    // 대체입출고 (이 화면 하위 메뉴): 대체입고·대체출고
+    alt.moves.forEach(function (m) {
+      if (!inR(m.date)) return;
+      push({ date: m.date, ref: m.code || "", src: "대체입출고", type: m.dir === "out" ? "altout" : "altin",
+        group: m.group || "", name: m.name || "", qty: m.qty, unit: m.unit || "", amount: null,
+        who: [m.itemCode ? "품목코드 " + m.itemCode : "", m.note].filter(Boolean).join(" · "), href: LedgerSync.altEditUrl(m.id) });
+    });
 
     out.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
@@ -280,6 +352,7 @@
     var noQty = rows.filter(function (m) { return !m.qty; }).length;
     $("noQtyWarn").hidden = !noQty;
     $("noQtyWarn").textContent = "수량이 비어 있는 매입매출장 거래가 있어요. 매입매출장에서 품목명·수량을 넣으면 수불 수량에 더해져요.";
+    renderAlt();
 
     if (!rows.length) {
       $("rows").innerHTML = '<tr><td colspan="12" class="empty">' + periodText() + "에는 조건에 맞는 입출고가 없어요.</td></tr>";
@@ -335,6 +408,155 @@
     }).join("") : '<tr><td colspan="12" class="empty">수량이 있는 입출고가 없어요.</td></tr>';
   }
 
+  // ---------- 대체입출고 (원본: easyLedger.altMoves) ----------
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function parseQty(v) { var n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(n) ? 0 : n; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  // 채번: 대체-YYYY-MM-NNN (일자 기준). 일자의 연월과 맞으면 순번, 아니면 0
+  function altSeq(m) {
+    var x = /^대체-(\d{4}-\d{2})-(\d+)$/.exec(m.code || "");
+    return (x && x[1] === String(m.date).slice(0, 7)) ? parseInt(x[2], 10) : 0;
+  }
+  function altNextCode(date) {
+    var k = String(date).slice(0, 7);
+    alt.seq[k] = (alt.seq[k] || 0) + 1;
+    var s = String(alt.seq[k]);
+    while (s.length < 3) s = "0" + s;
+    return "대체-" + k + "-" + s;
+  }
+  function saveAlt() {
+    try { localStorage.setItem(LedgerSync.KEYS.altMoves, JSON.stringify(alt)); }
+    catch (e) { altMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
+    LedgerSync.markSeen();
+    return true;
+  }
+  function altMsg(t, err) { $("altMsg").textContent = t || ""; $("altMsg").className = "alt-msg" + (err ? " err" : ""); }
+  var altEditId = null;
+  function resetAltForm() {
+    altEditId = null;
+    $("altDate").value = todayStr(); $("altDir").value = "in"; $("altItemCode").value = ""; $("altGroup").value = "원재료";
+    $("altName").value = ""; $("altQty").value = ""; $("altUnit").value = ""; $("altNote").value = "";
+    $("altCode").textContent = "저장하면 자동";
+    $("altFormTitle").textContent = "대체입출고 입력";
+    $("altSave").textContent = "+ 저장"; $("altCancel").hidden = true;
+  }
+  function editAlt(id) {
+    var m = alt.moves.filter(function (x) { return x.id === id; })[0];
+    if (!m) return false;
+    altEditId = id;
+    $("altDate").value = m.date; $("altDir").value = m.dir; $("altItemCode").value = m.itemCode || ""; $("altGroup").value = m.group || "원재료";
+    $("altName").value = m.name || ""; $("altQty").value = fmtQty(m.qty); $("altUnit").value = m.unit || ""; $("altNote").value = m.note || "";
+    $("altCode").textContent = m.code;
+    $("altFormTitle").textContent = "대체입출고 수정 · " + m.code;
+    $("altSave").textContent = "수정 저장"; $("altCancel").hidden = false;
+    altMsg("");
+    renderAlt();
+    $("altFormPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  }
+  function saveAltForm() {
+    var date = $("altDate").value, name = $("altName").value.trim(), qty = parseQty($("altQty").value);
+    if (!date) { altMsg("일자를 넣어 주세요.", true); $("altDate").focus(); return; }
+    if (!name) { altMsg("품목명을 넣어 주세요.", true); $("altName").focus(); return; }
+    if (!(qty > 0)) { altMsg("수량을 넣어 주세요.", true); $("altQty").focus(); return; }
+    var m = { id: altEditId || newId(), date: date, dir: $("altDir").value, itemCode: $("altItemCode").value.trim(), group: $("altGroup").value,
+      name: name, qty: qty, unit: $("altUnit").value.trim(), note: $("altNote").value.trim() };
+    var msg;
+    if (altEditId) {
+      var idx = -1;
+      alt.moves.forEach(function (x, k) { if (x.id === altEditId) idx = k; });
+      if (idx < 0) { altMsg("이 건은 다른 화면에서 지워져서 저장하지 못했어요.", true); resetAltForm(); return; }
+      m.code = alt.moves[idx].code;
+      if (!altSeq(m)) m.code = altNextCode(date);   // 다른 달로 옮기면 그 달의 새 번호
+      alt.moves[idx] = m;
+      msg = "수정했어요 · " + m.code;
+    } else {
+      m.code = altNextCode(date);
+      alt.moves.push(m);
+      msg = "저장했어요 · " + m.code;
+    }
+    if (!saveAlt()) { reload(); return; }
+    resetAltForm();
+    altMsg(msg);
+    render();
+  }
+  function deleteAlt(id) {
+    var m = alt.moves.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    if (!confirm(m.code + " " + m.name + " 건을 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
+    alt.moves = alt.moves.filter(function (x) { return x.id !== id; });
+    if (!saveAlt()) { reload(); return; }
+    if (altEditId === id) resetAltForm();
+    altMsg("지웠어요 · " + m.code);
+    render();
+  }
+  function byAltCode(a, b) {
+    var ma = String(a.code).slice(3, 10), mb = String(b.code).slice(3, 10);
+    if (ma !== mb) return ma < mb ? -1 : 1;
+    return altSeq(a) - altSeq(b);
+  }
+  function renderAlt() {
+    var r = range();
+    $("altListTitle").textContent = "대체입출고 리스트 · " + periodText();
+    var list = alt.moves.filter(function (m) { return m.date >= r.from && m.date <= r.to; }).sort(byAltCode);
+    $("altRows").innerHTML = list.length ? list.map(function (m) {
+      var isIn = m.dir !== "out";
+      return "<tr" + (m.id === altEditId ? ' class="editing"' : "") + '><td class="code">' + esc(m.code) + "</td><td>" + esc(m.date) + "</td>" +
+        '<td><span class="tag ' + (isIn ? "altin" : "altout") + '">' + (isIn ? "대체입고" : "대체출고") + "</span></td>" +
+        "<td>" + esc(m.itemCode) + "</td><td>" + esc(m.group) + "</td><td>" + esc(m.name) + "</td>" +
+        '<td class="num ' + (isIn ? "in" : "out") + '">' + fmtQty(m.qty) + "</td><td>" + esc(m.unit) + "</td><td>" + esc(m.note) + "</td>" +
+        '<td class="noprint"><button class="small" data-alt-edit="' + m.id + '">수정</button> <button class="small danger" data-alt-del="' + m.id + '">삭제</button></td></tr>';
+    }).join("") : '<tr><td colspan="10" class="empty">' + periodText() + "에는 대체입출고가 없어요.</td></tr>";
+    // 입력 도우미: 예전에 쓴 품목코드·품목명
+    var codes = {}, names = {};
+    alt.moves.forEach(function (m) { if (m.itemCode) codes[m.itemCode] = m; });
+    moves().forEach(function (m) { if (m.name) names[m.name] = 1; });
+    alt.moves.forEach(function (m) { if (m.name) names[m.name] = 1; });
+    $("altCodeList").innerHTML = Object.keys(codes).sort().map(function (k) { return '<option value="' + esc(k) + '">' + esc(codes[k].group + " · " + codes[k].name) + "</option>"; }).join("");
+    $("altNameList").innerHTML = Object.keys(names).sort().map(function (k) { return '<option value="' + esc(k) + '">'; }).join("");
+  }
+  // 예전에 쓴 품목코드를 고르면 품목구분·품목명·단위를 채운다 (빈 칸만)
+  $("altItemCode").addEventListener("change", function () {
+    var c = this.value.trim(), last = null;
+    alt.moves.forEach(function (m) { if (m.itemCode === c) last = m; });
+    if (!last) return;
+    $("altGroup").value = last.group || $("altGroup").value;
+    if (!$("altName").value.trim()) $("altName").value = last.name || "";
+    if (!$("altUnit").value.trim()) $("altUnit").value = last.unit || "";
+  });
+  $("altSave").addEventListener("click", saveAltForm);
+  $("altCancel").addEventListener("click", function () { resetAltForm(); altMsg(""); renderAlt(); });
+  $("altRows").addEventListener("click", function (e) {
+    var ed = e.target.closest("[data-alt-edit]"), dl = e.target.closest("[data-alt-del]");
+    if (ed) editAlt(ed.dataset.altEdit);
+    if (dl) deleteAlt(dl.dataset.altDel);
+  });
+
+  // ---------- 하위 메뉴 (수불 리스트 / 대체입출고) ----------
+  var sub = "list";
+  function showSub(s) {
+    sub = s;
+    document.querySelectorAll("#subtabs button").forEach(function (x) { x.classList.toggle("on", x.dataset.sub === sub); });
+    $("sub-list").hidden = sub !== "list";
+    $("sub-alt").hidden = sub !== "alt";
+    history.replaceState(null, "", sub === "alt" ? "#alt" : location.pathname + location.search);
+  }
+  $("subtabs").addEventListener("click", function (e) {
+    var bt = e.target.closest("button[data-sub]");
+    if (bt) showSub(bt.dataset.sub);
+  });
+  // 주소 끝 #alt 는 대체입출고, #alt=ID 는 그 건을 수정 화면으로 (수불 리스트의 "수정"이 여기로 와요)
+  function fromHash() {
+    var h = location.hash;
+    if (h.indexOf("#alt=") === 0) {
+      var id = decodeURIComponent(h.slice(5));
+      showSub("alt");
+      var m = alt.moves.filter(function (x) { return x.id === id; })[0];
+      if (m) { bar.set({ mode: "month", year: +m.date.slice(0, 4), month: +m.date.slice(5, 7) }); editAlt(id); }
+    } else showSub(h === "#alt" ? "alt" : "list");
+  }
+  window.addEventListener("hashchange", fromHash);
+
   // ---------- 이벤트 ----------
   $("groupTabs").addEventListener("click", function (e) {
     var bt = e.target.closest("button[data-g]");
@@ -347,7 +569,9 @@
   LedgerSync.onChange(function () { reload(); render(); });
 
   reload();
+  resetAltForm();
   render();
+  fromHash();
 })();
 </script>
 </body>
