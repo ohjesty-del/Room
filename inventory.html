@@ -137,16 +137,16 @@
       <table class="rule">
         <thead><tr><th>구분</th><th>수불구분</th><th>품목구분</th><th>가져오는 곳</th></tr></thead>
         <tbody>
-          <tr><td rowspan="3"><b>정상입고</b></td><td><span class="tag buy">구매입고</span></td><td>상품, 원재료, 부재료</td><td>매입매출장 매입</td></tr>
+          <tr><td rowspan="3"><b>정상입고</b></td><td><span class="tag buy">구매입고</span></td><td>상품, 원재료, 부재료</td><td>매입매출장 매입 (세금계산서 미발행 건 포함)</td></tr>
           <tr><td><span class="tag prodin">생산입고</span></td><td>제품, 반제품</td><td>작업지시서 생산량</td></tr>
           <tr><td><span class="tag altin">대체입고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
           <tr><td rowspan="3"><b>정상출고</b></td><td><span class="tag prodout">생산출고</span></td><td>원재료, 부재료, 반제품</td><td>작업지시서 투입 자재</td></tr>
-          <tr><td><span class="tag sale">판매출고</span></td><td>상품, 제품, 반제품</td><td>매입매출장 매출</td></tr>
+          <tr><td><span class="tag sale">판매출고</span></td><td>상품, 제품, 반제품</td><td>매입매출장 매출 (세금계산서 미발행 건 포함)</td></tr>
           <tr><td><span class="tag altout">대체출고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note">판매도 되고 생산에 다시 투입도 되는 중간 제품은 회계 용어로 <b>반제품</b>이에요. 작업지시서에서 "재공품"으로 고른 것도 지금은 반제품 줄에 함께 더해요.</p>
+    <p class="note">입고·출고는 세금계산서를 발행하기 전에도 수불에 잡혀요. 세금계산서를 발행하면 그때 매입·매출이 돼요 (매입매출장의 '세금계산서 발행/미발행' 칸).<br>판매도 되고 생산에 다시 투입도 되는 중간 제품은 회계 용어로 <b>반제품</b>이에요. 작업지시서에서 "재공품"으로 고른 것도 지금은 반제품 줄에 함께 더해요.</p>
   </section>
 </main>
 
@@ -217,7 +217,7 @@
       if (!group) return; // 재고 거래가 아닌 예전 분류
       push({ date: e.date, ref: e.code || "", src: "매입매출장", type: e.type === "buy" ? "buy" : "sale",
         group: group, name: e.item || "", qty: e.qty, unit: e.unit || "", amount: +e.supply || 0,
-        who: [e.partner, e.memo].filter(Boolean).join(" · "), href: LedgerSync.editUrl(e.id) });
+        who: [e.partner, e.memo].filter(Boolean).join(" · "), href: LedgerSync.editUrl(e.id), pending: LedgerSync.isPendingInvoice(e) });
     });
 
     // 작업지시서: 생산량 → 생산입고, 투입 자재 → 생산출고
@@ -299,7 +299,7 @@
           '<td class="num' + (!isIn && m.qty ? " out" : "") + '">' + (!isIn && m.qty ? fmtQty(m.qty) : "") + "</td>" +
           "<td>" + esc(m.unit) + "</td>" +
           '<td class="num">' + (m.amount == null ? "" : num(m.amount)) + "</td>" +
-          "<td>" + esc(m.who) + "</td>" +
+          "<td>" + (m.pending ? '<span class="tag altin" title="세금계산서를 발행하면 매입매출장의 매출·매입이 돼요">세금계산서 미발행</span> ' : "") + esc(m.who) + "</td>" +
           '<td><a class="edit" href="' + esc(m.href) + '">수정</a></td>' +
           "</tr>";
       }).join("");

@@ -289,7 +289,7 @@
     var m = {}, tot = COLS.map(function () { return 0; });
     months.forEach(function (k) { m[k] = COLS.map(function () { return 0; }); });
     easy.entries.forEach(function (e) {
-      if (!inRange(e.date)) return;
+      if (!inRange(e.date) || LedgerSync.isPendingInvoice(e)) return; // 미발행은 아직 매출·매입 아님
       var row = m[String(e.date).slice(0, 7)];
       COLS.forEach(function (c, ci) {
         if (e.type === c[0] && e.category === c[1]) { row[ci] += +e.supply || 0; tot[ci] += +e.supply || 0; }
@@ -320,7 +320,7 @@
     // 외상 미완료 (이 연도 이전에 생긴 것까지, 아직 정리 안 된 것)
     var rec = 0, pay = 0, recN = 0, payN = 0;
     easy.entries.forEach(function (e) {
-      if (e.pay !== "credit" || e.settled || String(e.date || "").slice(0, 4) > y) return;
+      if (e.pay !== "credit" || e.settled || String(e.date || "").slice(0, 4) > y || LedgerSync.isPendingInvoice(e)) return;
       if (e.type === "sale") { rec += +e.total || 0; recN++; } else { pay += +e.total || 0; payN++; }
     });
     $("kRec").textContent = won(rec); $("kRecS").textContent = y + "년 말까지 생긴 외상";

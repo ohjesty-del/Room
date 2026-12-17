@@ -215,6 +215,7 @@
     var rows = [];
     easy.entries.forEach(function (e) {
       if (!e.date || e.date < r.from || e.date > r.to) return;
+      if (LedgerSync.isPendingInvoice(e)) return; // 세금계산서 미발행은 아직 매출·매입이 아님
       var supply = +e.supply || 0, vat = +e.vat || 0;
       var group;
       if (e.type === "sale") {

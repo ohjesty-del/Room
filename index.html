@@ -132,6 +132,7 @@
   .tag.sale { background: var(--blue-soft); color: var(--blue); }
   .tag.buy { background: var(--red-soft); color: var(--red); }
   .tag.credit { background: var(--orange-soft); color: var(--orange); }
+  .tag.pending { background: #fff3e0; color: #c46a00; }
   .amt-sale { color: var(--blue); font-weight: 600; }
   .amt-buy { color: var(--red); font-weight: 600; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
@@ -173,7 +174,7 @@
   /* 매출·매입 리스트 */
   .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .lv-head h2 { margin: 0; }
-  .lv-filter { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .lv-filter { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .lv-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
   .lv-sum div { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
   .lv-sum .t { font-size: 13px; color: var(--muted); }
@@ -282,6 +283,13 @@
           <option value="none">증빙 없음</option>
         </select>
       </div>
+      <div id="taxInvWrap">
+        <label for="fTaxInv" id="taxInvLabel" title="발행해야 매출·매입이 돼요. 미발행은 재고수불(입고·출고)에만 잡혀요.">세금계산서 발행</label>
+        <select id="fTaxInv">
+          <option value="issued">발행</option>
+          <option value="pending">미발행 (입고·출고만)</option>
+        </select>
+      </div>
       <div>
         <label for="fSupply">공급가액 (원)</label>
         <input type="text" id="fSupply" inputmode="numeric" placeholder="예: 100,000">
@@ -384,6 +392,14 @@
           <option value="cash">현금</option>
           <option value="credit">외상 (전체)</option>
           <option value="open">외상 (미완료만)</option>
+        </select>
+      </div>
+      <div>
+        <label for="lvInv">세금계산서</label>
+        <select id="lvInv">
+          <option value="">전체</option>
+          <option value="issued">발행</option>
+          <option value="pending">미발행</option>
         </select>
       </div>
     </div>
@@ -580,6 +596,18 @@
   // 예전 버전에서 입력한 분류인지 (지금 목록에 없으면 '예전 분류'로 표시하고 그대로 계산)
   function isLegacyCategory(type, cat) { return CATEGORIES[type].indexOf(cat) < 0; }
   var EVIDENCE = { tax: "세금계산서", card: "카드영수증", cash: "현금영수증", invoice: "계산서", none: "없음" };
+  // 세금계산서·계산서 발행 여부: 발행해야 매출·매입이 돼요. 미발행은 입고·출고(재고수불)만 잡혀요.
+  function hasInvoice(ev) { return ev === "tax" || ev === "invoice"; }
+  function isPending(e) { return LedgerSync.isPendingInvoice(e); }
+  function evText(e) { return EVIDENCE[e.evidence] + (hasInvoice(e.evidence) ? (isPending(e) ? " 미발행" : " 발행") : ""); }
+  function evCell(e) {
+    return escapeHtml(EVIDENCE[e.evidence]) + (isPending(e) ? ' <span class="tag pending" title="세금계산서를 발행하면 매출·매입으로 잡혀요">미발행</span>' : "");
+  }
+  function syncTaxInv() {
+    var ev = $("fEvidence").value;
+    $("taxInvWrap").style.display = hasInvoice(ev) ? "" : "none";
+    $("taxInvLabel").textContent = (ev === "invoice" ? "계산서" : "세금계산서") + " 발행";
+  }
   var PAY = { transfer: "계좌이체", card: "카드", cash: "현금", credit: "외상" };
   var KIND = { corp: "법인사업자", indiv: "개인사업자" };
   var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
@@ -698,6 +726,8 @@
     $("fVat").value = "";
     $("fMemo").value = "";
     $("fEvidence").value = "tax";
+    $("fTaxInv").value = "issued";
+    syncTaxInv();
     $("fPay").value = "transfer";
     $("formTitle").textContent = "재고 거래 입력";
     $("btnSave").textContent = "+ 추가하기";
@@ -731,6 +761,7 @@
       memo: $("fMemo").value.trim(),
       settled: false
     };
+    if (hasInvoice(ev)) entry.taxInv = $("fTaxInv").value; // "issued" 발행 / "pending" 미발행
     if (editingId) {
       var i = state.entries.findIndex(function (e) { return e.id === editingId; });
       if (i >= 0) {
@@ -772,6 +803,8 @@
     $("fSupply").value = num(e.supply);
     $("fVat").value = num(e.vat);
     $("fEvidence").value = e.evidence;
+    $("fTaxInv").value = isPending(e) ? "pending" : "issued";
+    syncTaxInv();
     $("fPay").value = e.pay;
     $("fMemo").value = e.memo;
     $("formTitle").textContent = "재고 거래 수정 · " + (e.code || "");
@@ -815,6 +848,7 @@
     var list = state.entries.filter(inPeriod);
     var sales = 0, cost = 0, salesVat = 0, buyVat = 0, sCnt = 0, bCnt = 0;
     list.forEach(function (e) {
+      if (isPending(e)) return; // 세금계산서 미발행 = 아직 매출·매입이 아님
       if (e.type === "sale") { sales += e.supply; salesVat += e.vat; sCnt++; }
       else {
         cost += e.supply; bCnt++;
@@ -907,7 +941,7 @@
           '<td class="num">' + num(e.supply) + "</td>" +
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
-          "<td>" + escapeHtml(EVIDENCE[e.evidence]) + "</td>" +
+          "<td>" + evCell(e) + "</td>" +
           "<td>" + payCell + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
           "<td>" + settleBtn +
@@ -946,7 +980,7 @@
     $("viewList").hidden = v === "main";
     if (v !== "main") {
       $("lvSearch").value = "";
-      $("lvPay").value = "";
+      $("lvPay").value = ""; $("lvInv").value = "";
       $("lvCat").dataset.type = ""; // 분류 목록 새로 만들기
     }
     render();
@@ -957,8 +991,10 @@
   function listViewRows() {
     var q = $("lvSearch").value.trim().toLowerCase();
     var cat = $("lvCat").value;
-    var pay = $("lvPay").value;
+    var pay = $("lvPay").value, inv = $("lvInv").value;
     return state.entries.filter(function (e) {
+      if (inv === "pending" && !isPending(e)) return false;
+      if (inv === "issued" && (!hasInvoice(e.evidence) || isPending(e))) return false;
       if (e.type !== view || !inPeriod(e)) return false;
       if (cat && e.category !== cat) return false;
       if (pay === "open") { if (e.pay !== "credit" || e.settled) return false; }
@@ -990,6 +1026,7 @@
     var rows = listViewRows();
     var sup = 0, vat = 0, tot = 0, open = 0;
     rows.forEach(function (e) {
+      if (isPending(e)) return; // 미발행은 아직 매출·매입이 아니라 합계에서 빼요
       sup += e.supply; vat += e.vat; tot += e.total;
       if (e.pay === "credit" && !e.settled) open += e.total;
     });
@@ -1022,13 +1059,13 @@
           '<td class="num">' + num(e.supply) + "</td>" +
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
-          "<td>" + escapeHtml(EVIDENCE[e.evidence]) + "</td>" +
+          "<td>" + evCell(e) + "</td>" +
           "<td>" + payCell + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
           '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
           "</tr>";
       }).join("");
-      $("lvFoot").innerHTML = '<tr><td colspan="6">합계</td>' +
+      $("lvFoot").innerHTML = '<tr><td colspan="6">합계' + (rows.some(isPending) ? " (미발행 제외)" : "") + "</td>" +
         '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
         '<td colspan="4"></td></tr>';
     }
@@ -1046,10 +1083,10 @@
     var lines = [head.join(",")];
     var sup = 0, vat = 0, tot = 0;
     rows.forEach(function (e) {
-      sup += e.supply; vat += e.vat; tot += e.total;
+      if (!isPending(e)) { sup += e.supply; vat += e.vat; tot += e.total; }
       lines.push([
         e.code, e.date, e.partner, e.category, e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total,
-        EVIDENCE[e.evidence], PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
+        evText(e), PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });
     lines.push(["", "합계", "", "", "", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
@@ -1106,7 +1143,7 @@
     rows.forEach(function (e) {
       lines.push([
         e.code, e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
-        e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, EVIDENCE[e.evidence], PAY[e.pay],
+        e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, evText(e), PAY[e.pay],
         e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });
@@ -1148,7 +1185,7 @@
     this.value = n ? num(n) : "";
     fillAutoVat();
   });
-  $("fEvidence").addEventListener("change", fillAutoVat);
+  $("fEvidence").addEventListener("change", function () { syncTaxInv(); fillAutoVat(); });
   // 부가세액은 직접 고칠 수 있다
   $("fVat").addEventListener("input", function () {
     var n = parseAmount(this.value);
@@ -1164,7 +1201,7 @@
   document.querySelectorAll("#viewNav button").forEach(function (b) {
     b.addEventListener("click", function () { setView(b.dataset.view); });
   });
-  ["lvSearch", "lvCat", "lvPay"].forEach(function (id) {
+  ["lvSearch", "lvCat", "lvPay", "lvInv"].forEach(function (id) {
     $(id).addEventListener(id === "lvSearch" ? "input" : "change", renderListView);
   });
   $("lvCsv").addEventListener("click", exportListCsv);

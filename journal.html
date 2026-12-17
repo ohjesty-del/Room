@@ -378,6 +378,7 @@ tfoot td{font-weight:700;border-bottom:0}
     list.forEach(function(e){
       var total = +e.total||0, supply = +e.supply||0, vat = +e.vat||0, p = e.partner||'', ls = [];
       if (!total || !e.date) return;
+      if (LedgerSync.isPendingInvoice(e)) return; // 세금계산서 미발행 = 아직 매출·매입 아님 (발행하면 자동 전표가 생겨요)
       var who = (p ? p + ' · ' : '') + e.category + ' · ' + (PAY_TXT[e.pay]||'');
       var cardPartner = (e.pay === 'card') ? (p || '카드') : p;
       if (e.type === 'sale'){
