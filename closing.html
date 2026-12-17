@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>법인결산 - 사업자 회계</title>
+<title>원가계산·법인결산 - 사업자 회계</title>
 <style>
   :root {
     --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
@@ -43,6 +43,10 @@
   .warn { background: var(--orange-soft); border: 1px solid #f5d9b0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; }
   .todo { background: #fffbea; border: 1px dashed #e9c46a; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #7a5b00; }
   a { color: var(--blue); }
+  .tabs { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; }
+  .tabs button { font-weight: 600; padding: 10px 18px; }
+  .tabs button.on { background: var(--text); color: #fff; border-color: var(--text); }
+  @media print { .tabs { display: none; } }
   @media (max-width: 800px) { .cards { grid-template-columns: repeat(2, 1fr); } }
   @media print { .period button { display: none; } body { background: #fff; } }
 </style>
@@ -50,7 +54,7 @@
 <body>
 
 <header>
-  <h1>📊 법인결산</h1>
+  <h1>📊 원가계산·법인결산</h1>
   <div class="biz" id="bizLabel"></div>
 </header>
 
@@ -60,6 +64,44 @@
     <div class="label" id="yearLabel"></div>
     <button id="nextYear" aria-label="다음 연도">▶</button>
   </div>
+  <div class="tabs" id="tabs">
+    <button data-tab="cost">🏭 원가계산</button>
+    <button data-tab="closing">📊 법인결산</button>
+  </div>
+
+  <!-- 원가계산 -->
+  <div id="tab-cost" hidden>
+  <div class="cards">
+    <div class="card red"><div class="t">원재료 매입</div><div class="v" id="cRaw">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+    <div class="card red"><div class="t">부재료 매입</div><div class="v" id="cSub">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+    <div class="card orange"><div class="t">상품 매입</div><div class="v" id="cGoods">0원</div><div class="s">상품매출원가 계산 기초</div></div>
+    <div class="card blue"><div class="t">제품·반제품 매출</div><div class="v" id="cProd">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+  </div>
+
+  <section class="panel">
+    <h2 id="monthTitle">월별 재료·상품 입고와 매출</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>월</th><th class="num">원재료 매입</th><th class="num">부재료 매입</th><th class="num">상품 매입</th>
+        <th class="num">상품매출</th><th class="num">제품매출</th><th class="num">반제품매출</th></tr></thead>
+      <tbody id="monthRows"></tbody>
+    </table></div>
+    <p class="note">매입매출장의 재고 거래를 읽어서 계산해요. 거래를 고치면 이 표도 바로 바뀌어요. 자세한 입출고는 <a href="inventory.html">재고수불리스트</a>에서 보세요.</p>
+  </section>
+
+  <section class="panel">
+    <h2>원가계산 순서 (앞으로 보완할 내용)</h2>
+    <div class="todo">
+      1. 재료비 = 기초 재료 재고 + 당기 재료 매입(위 표) − 기말 재료 재고 (재고수불리스트 수량·단가와 연동)<br>
+      2. 노무비·제조경비 집계 (일반분개장에 제조원가 계정을 추가해 연동)<br>
+      3. 당기총제조원가 → 기초·기말 재공품 반영 → 당기제품제조원가 (제조원가명세서)<br>
+      4. 매출원가 = 기초 재고 + 당기 매입(또는 제조원가) − 기말 재고 (상품·제품)<br>
+      5. 원가 계산 방법 선택 (선입선출법, 총평균법, 이동평균법 등)
+    </div>
+  </section>
+  </div>
+
+  <!-- 법인결산 -->
+  <div id="tab-closing" hidden>
   <div class="warn" id="kindWarn" hidden></div>
 
   <div class="cards">
@@ -89,6 +131,7 @@
     </div>
     <p class="note">이 화면은 결산 준비를 돕는 도구예요. 실제 결산·세무 신고는 세무사와 꼭 확인하세요.</p>
   </section>
+  </div>
 </main>
 
 <!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
@@ -116,11 +159,35 @@
     var j = LedgerSync.read(LedgerSync.KEYS.journalEntries, []);
     journal = Array.isArray(j) ? j : [];
   }
-  function render() {
+  var COLS = [
+    ["buy", "원재료"], ["buy", "부재료"], ["buy", "상품"],
+    ["sale", "상품매출"], ["sale", "제품매출"], ["sale", "반제품매출"]
+  ];
+  function renderCost() {
+    var m = [], tot = COLS.map(function () { return 0; });
+    for (var i = 0; i < 12; i++) m.push(COLS.map(function () { return 0; }));
+    easy.entries.forEach(function (e) {
+      if (!e.date || String(e.date).slice(0, 4) !== String(year)) return;
+      var mi = parseInt(String(e.date).slice(5, 7), 10) - 1;
+      COLS.forEach(function (c, ci) {
+        if (e.type === c[0] && e.category === c[1]) { m[mi][ci] += +e.supply || 0; tot[ci] += +e.supply || 0; }
+      });
+    });
+    $("cRaw").textContent = won(tot[0]);
+    $("cSub").textContent = won(tot[1]);
+    $("cGoods").textContent = won(tot[2]);
+    $("cProd").textContent = won(tot[4] + tot[5]);
+    $("monthTitle").textContent = "월별 재료·상품 입고와 매출 · " + year + "년";
+    function cells(arr) {
+      return arr.map(function (v) { return '<td class="num' + (v ? "" : " zero") + '">' + num(v) + "</td>"; }).join("");
+    }
+    $("monthRows").innerHTML = m.map(function (row, i) {
+      return "<tr><td>" + (i + 1) + "월</td>" + cells(row) + "</tr>";
+    }).join("") + '<tr class="total"><td>합계</td>' + cells(tot) + "</tr>";
+  }
+  function renderClosing() {
     var b = easy.business;
-    $("bizLabel").textContent = bizText(b);
-    $("yearLabel").textContent = year + "년";
-    $("stepTitle").textContent = "결산 순서 · " + year + " 사업연도 (1월 1일 ~ 12월 31일)";
+        $("stepTitle").textContent = "결산 순서 · " + year + " 사업연도 (1월 1일 ~ 12월 31일)";
     var warn = b && b.kind === "indiv" ? "법인사업자용 메뉴예요. 지금 사업자 정보가 개인사업자로 되어 있어요. 참고용으로만 보세요." : "";
     $("kindWarn").hidden = !warn;
     $("kindWarn").textContent = warn;
@@ -148,15 +215,37 @@
       ["외상(받을 돈·줄 돈) 정리 확인", '<a href="index.html">매입매출장</a>',
         (recN + payN) ? "미완료 " + (recN + payN) + "건 확인 필요" : "미완료 없음"],
       ["재고 실사 · 기말 재고 확정", '<a href="inventory.html">재고수불리스트</a>', "준비 중 (수량·단가 기능 보완 후)"],
-      ["원가계산 · 매출원가 확정", '<a href="cost.html">원가계산</a>', "준비 중"],
+      ["원가계산 · 매출원가 확정", '<a href="#cost">원가계산 탭</a>', "준비 중"],
       ["결산 정리분개 (감가상각 등)", '<a href="journal.html">일반분개장</a>', "준비 중 (지금은 전표 직접 입력)"],
       ["부가세 정리", '<a href="vat.html">부가가치세 신고</a>', "준비 중"],
-      ["법인세비용 계산", "법인결산", "준비 중"],
-      ["재무제표 작성", "법인결산", "준비 중"]
+      ["법인세비용 계산", "법인결산 탭", "준비 중"],
+      ["재무제표 작성", "법인결산 탭", "준비 중"]
     ];
     $("steps").innerHTML = steps.map(function (s, i) {
       return "<tr><td>" + (i + 1) + "</td><td>" + esc(s[0]) + "</td><td>" + s[1] + "</td><td>" + esc(s[2]) + "</td></tr>";
     }).join("");
+  }
+  // ---------- 탭 (주소 끝 #cost / #closing 으로도 열 수 있어요) ----------
+  var tab = location.hash === "#cost" ? "cost" : "closing";
+  function setTab(name) {
+    tab = name;
+    document.querySelectorAll("#tabs button").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === tab); });
+    $("tab-cost").hidden = tab !== "cost";
+    $("tab-closing").hidden = tab !== "closing";
+    history.replaceState(null, "", "#" + tab);
+  }
+  $("tabs").addEventListener("click", function (e) {
+    var bt = e.target.closest("button[data-tab]");
+    if (bt) setTab(bt.dataset.tab);
+  });
+  window.addEventListener("hashchange", function () { setTab(location.hash === "#cost" ? "cost" : "closing"); });
+  setTab(tab);
+
+  function render() {
+    $("bizLabel").textContent = bizText(easy.business);
+    $("yearLabel").textContent = year + "년";
+    renderCost();
+    renderClosing();
   }
   $("prevYear").addEventListener("click", function () { year--; render(); });
   $("nextYear").addEventListener("click", function () { year++; render(); });

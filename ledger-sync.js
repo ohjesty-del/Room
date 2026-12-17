@@ -34,8 +34,7 @@
     { file: "index.html",     icon: "📒", name: "매입매출장",     desc: "재고 구입·판매" },
     { file: "inventory.html", icon: "📦", name: "재고수불리스트", desc: "입고·출고 수불" },
     { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
-    { file: "cost.html",      icon: "🏭", name: "원가계산",       desc: "재료비·노무비·경비, 제조·매출원가" },
-    { file: "closing.html",   icon: "📊", name: "법인결산",       desc: "결산 정리·재무제표" }
+    { file: "closing.html",   icon: "📊", name: "원가계산·법인결산", desc: "제조·매출원가 계산, 결산 정리·재무제표" }
   ];
   var listeners = [];
   var last = snapshot();
