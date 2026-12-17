@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>쉬운 장부 - 사업자 회계</title>
+<title>매입매출장 - 사업자 회계</title>
 <style>
   :root {
     --bg: #f5f7fa;
@@ -162,7 +162,34 @@
   }
   .toast.show { opacity: 1; }
 
+  /* 화면 전환 (입력·요약 / 매출리스트 / 매입리스트) */
+  .viewnav { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .viewnav button { font-weight: 600; padding: 10px 18px; }
+  .viewnav button.on[data-view="main"] { background: var(--text); color: #fff; border-color: var(--text); }
+  .viewnav button.on[data-view="sale"] { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .viewnav button.on[data-view="buy"] { background: var(--red); color: #fff; border-color: var(--red); }
+
+  /* 매출·매입 리스트 */
+  .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .lv-head h2 { margin: 0; }
+  .lv-filter { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .lv-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .lv-sum div { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+  .lv-sum .t { font-size: 13px; color: var(--muted); }
+  .lv-sum .v { font-size: 18px; font-weight: 700; }
+  #lvTable td.no { color: var(--muted); }
+  #lvTable tfoot td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
+
+  @media print {
+    header .tools, .viewnav, .period button, .period .seg, .lv-filter, .lv-head .tools, .lv-act, .toast { display: none !important; }
+    body { background: #fff; }
+    .panel { border: 0; padding: 0; }
+    th, td { padding: 6px 4px; font-size: 12px; }
+  }
+
   @media (max-width: 800px) {
+    .lv-filter { grid-template-columns: 1fr; }
+    .lv-sum { grid-template-columns: repeat(2, 1fr); }
     .cards { grid-template-columns: repeat(2, 1fr); }
     .grid { grid-template-columns: repeat(2, 1fr); }
     .card .v { font-size: 21px; }
@@ -187,6 +214,13 @@
 </header>
 
 <main>
+  <!-- 화면 전환 -->
+  <div class="viewnav" id="viewNav">
+    <button data-view="main" class="on">📝 입력·요약</button>
+    <button data-view="sale">📈 매출리스트</button>
+    <button data-view="buy">📉 매입리스트</button>
+  </div>
+
   <!-- 기간 선택 -->
   <div class="period">
     <div class="seg" id="periodMode">
@@ -200,6 +234,7 @@
     <button id="thisPeriod" class="small">오늘로</button>
   </div>
 
+  <div id="viewMain">
   <!-- 요약 카드 -->
   <div class="cards">
     <div class="card sales"><div class="t">매출 · 수익</div><div class="v" id="sumSales">0원</div><div class="s" id="sumSalesCnt"></div></div>
@@ -315,6 +350,60 @@
       브라우저 기록을 지우거나 다른 컴퓨터로 옮길 때를 대비해 가끔 <b>백업 파일</b>을 받아 두세요.<br>
       이 프로그램은 기록과 정리를 돕는 도구예요. 실제 세금 신고 금액은 세무사나 홈택스에서 꼭 확인하세요.
     </p>
+  </section>
+  </div>
+
+  <!-- 매출리스트 / 매입리스트: 매입매출장 거래 한 건이 한 줄 -->
+  <section class="panel" id="viewList" hidden>
+    <div class="lv-head">
+      <h2 id="lvTitle">매출리스트</h2>
+      <div class="tools">
+        <button id="lvCsv">📊 엑셀(CSV)로 내보내기</button>
+        <button id="lvPrint">🖨️ 인쇄</button>
+      </div>
+    </div>
+    <div class="lv-filter">
+      <div>
+        <label for="lvSearch">거래처·메모 검색</label>
+        <input type="text" id="lvSearch" placeholder="예: ○○상사">
+      </div>
+      <div>
+        <label for="lvCat">분류</label>
+        <select id="lvCat"></select>
+      </div>
+      <div>
+        <label for="lvPay">결제 방법</label>
+        <select id="lvPay">
+          <option value="">전체</option>
+          <option value="transfer">계좌이체</option>
+          <option value="card">카드</option>
+          <option value="cash">현금</option>
+          <option value="credit">외상 (전체)</option>
+          <option value="open">외상 (미완료만)</option>
+        </select>
+      </div>
+    </div>
+    <div class="lv-sum">
+      <div><div class="t">건수</div><div class="v" id="lvCnt">0건</div></div>
+      <div><div class="t">공급가액 합계</div><div class="v" id="lvSupply">0원</div></div>
+      <div><div class="t">부가세 합계</div><div class="v" id="lvVat">0원</div></div>
+      <div><div class="t">합계금액</div><div class="v" id="lvTotal">0원</div></div>
+      <div><div class="t" id="lvOpenT">아직 안 받은 돈</div><div class="v" id="lvOpen">0원</div></div>
+    </div>
+    <div class="table-wrap">
+      <table id="lvTable">
+        <thead>
+          <tr>
+            <th class="num">번호</th><th>날짜</th><th>거래처</th><th>분류</th>
+            <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
+            <th>증빙</th><th>결제</th><th>메모</th><th class="lv-act"></th>
+          </tr>
+        </thead>
+        <tbody id="lvRows"></tbody>
+        <tfoot id="lvFoot"></tfoot>
+      </table>
+    </div>
+    <p class="note" id="lvNote"></p>
   </section>
 </main>
 
@@ -768,12 +857,137 @@
       }).join("");
     }
 
+    renderListView();
+
     // 거래처 자동완성
     var partners = {};
     state.entries.forEach(function (e) { if (e.partner) partners[e.partner] = 1; });
     $("partnerList").innerHTML = Object.keys(partners).sort().map(function (p) {
       return '<option value="' + escapeHtml(p) + '">';
     }).join("");
+  }
+
+  // ---------- 매출리스트 / 매입리스트 ----------
+  var view = "main"; // main(입력·요약) / sale(매출리스트) / buy(매입리스트)
+
+  function setView(v) {
+    view = v;
+    document.querySelectorAll("#viewNav button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.view === v);
+    });
+    $("viewMain").hidden = v !== "main";
+    $("viewList").hidden = v === "main";
+    if (v !== "main") {
+      $("lvSearch").value = "";
+      $("lvPay").value = "";
+      $("lvCat").dataset.type = ""; // 분류 목록 새로 만들기
+    }
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  // 지금 리스트 화면에 보일 거래 (기간 + 검색 조건), 날짜 오래된 순
+  function listViewRows() {
+    var q = $("lvSearch").value.trim().toLowerCase();
+    var cat = $("lvCat").value;
+    var pay = $("lvPay").value;
+    return state.entries.filter(function (e) {
+      if (e.type !== view || !inPeriod(e)) return false;
+      if (cat && e.category !== cat) return false;
+      if (pay === "open") { if (e.pay !== "credit" || e.settled) return false; }
+      else if (pay && e.pay !== pay) return false;
+      if (q && ((e.partner || "") + " " + (e.memo || "")).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+
+  function renderListView() {
+    if (view === "main") return;
+    var isSale = view === "sale";
+    var name = isSale ? "매출리스트" : "매입리스트";
+    $("lvTitle").textContent = name + " · " + periodText();
+
+    // 분류 선택 목록: 지금 분류 + 예전 분류 중 실제로 쓴 것
+    var sel = $("lvCat");
+    if (sel.dataset.type !== view) {
+      var cats = CATEGORIES[view].slice();
+      state.entries.forEach(function (e) {
+        if (e.type === view && cats.indexOf(e.category) < 0) cats.push(e.category);
+      });
+      sel.innerHTML = '<option value="">전체</option>' + cats.map(function (c) {
+        return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + (isLegacyCategory(view, c) ? " (예전 분류)" : "") + "</option>";
+      }).join("");
+      sel.dataset.type = view;
+    }
+
+    var rows = listViewRows();
+    var sup = 0, vat = 0, tot = 0, open = 0;
+    rows.forEach(function (e) {
+      sup += e.supply; vat += e.vat; tot += e.total;
+      if (e.pay === "credit" && !e.settled) open += e.total;
+    });
+    $("lvCnt").textContent = rows.length + "건";
+    $("lvSupply").textContent = won(sup);
+    $("lvVat").textContent = won(vat);
+    $("lvTotal").textContent = won(tot);
+    $("lvOpenT").textContent = isSale ? "아직 안 받은 돈 (외상)" : "아직 안 준 돈 (외상)";
+    $("lvOpen").textContent = won(open);
+
+    var cls = isSale ? "sale" : "buy";
+    if (!rows.length) {
+      $("lvRows").innerHTML = '<tr><td colspan="11" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
+      $("lvFoot").innerHTML = "";
+    } else {
+      $("lvRows").innerHTML = rows.map(function (e, i) {
+        var payCell = escapeHtml(PAY[e.pay]);
+        if (e.pay === "credit") {
+          payCell = e.settled
+            ? '<span class="tag">' + (isSale ? "외상·받음" : "외상·지급함") + "</span>"
+            : '<span class="tag credit">외상</span>';
+        }
+        return "<tr>" +
+          '<td class="num no">' + (i + 1) + "</td>" +
+          "<td>" + escapeHtml(e.date) + "</td>" +
+          "<td>" + escapeHtml(e.partner || "-") + "</td>" +
+          "<td>" + escapeHtml(e.category) +
+            (isLegacyCategory(e.type, e.category) ? ' <span class="tag">예전 분류</span>' : "") + "</td>" +
+          '<td class="num">' + num(e.supply) + "</td>" +
+          '<td class="num">' + num(e.vat) + "</td>" +
+          '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
+          "<td>" + escapeHtml(EVIDENCE[e.evidence]) + "</td>" +
+          "<td>" + payCell + "</td>" +
+          '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
+          '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
+          "</tr>";
+      }).join("");
+      $("lvFoot").innerHTML = '<tr><td colspan="4">합계 (' + rows.length + "건)</td>" +
+        '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
+        '<td colspan="4"></td></tr>';
+    }
+    var all = state.entries.filter(function (e) { return e.type === view && inPeriod(e); }).length;
+    $("lvNote").textContent = rows.length === all
+      ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 날짜가 빠른 순으로 보여요."
+      : "검색 조건에 맞는 " + rows.length + "건을 보여요 (이 기간 전체 " + all + "건).";
+  }
+
+  function exportListCsv() {
+    var rows = listViewRows();
+    if (!rows.length) { toast("내보낼 거래가 없어요"); return; }
+    var isSale = view === "sale";
+    var head = ["번호", "날짜", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var lines = [head.join(",")];
+    var sup = 0, vat = 0, tot = 0;
+    rows.forEach(function (e, i) {
+      sup += e.supply; vat += e.vat; tot += e.total;
+      lines.push([
+        i + 1, e.date, e.partner, e.category, e.supply, e.vat, e.total,
+        EVIDENCE[e.evidence], PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
+      ].map(csvCell).join(","));
+    });
+    lines.push(["", "합계", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
+    var name = (isSale ? "매출리스트_" : "매입리스트_") + periodText().replace(/\s/g, "");
+    download(name + ".csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
+    toast("엑셀 파일을 받았어요");
   }
 
   // ---------- 사업자 정보 창 ----------
@@ -877,6 +1091,22 @@
   $("fMemo").addEventListener("keydown", function (e) { if (e.key === "Enter") saveEntry(); });
   $("btnSave").addEventListener("click", saveEntry);
   $("btnCancelEdit").addEventListener("click", resetForm);
+
+  document.querySelectorAll("#viewNav button").forEach(function (b) {
+    b.addEventListener("click", function () { setView(b.dataset.view); });
+  });
+  ["lvSearch", "lvCat", "lvPay"].forEach(function (id) {
+    $(id).addEventListener(id === "lvSearch" ? "input" : "change", renderListView);
+  });
+  $("lvCsv").addEventListener("click", exportListCsv);
+  $("lvPrint").addEventListener("click", function () { window.print(); });
+  // 리스트에서 '수정'을 누르면 입력 화면으로 가서 고친다
+  $("lvRows").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-act=edit]");
+    if (!btn) return;
+    setView("main");
+    startEdit(btn.dataset.id);
+  });
 
   $("rows").addEventListener("click", function (e) {
     var btn = e.target.closest("button[data-act]");
