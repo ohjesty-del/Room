@@ -506,7 +506,14 @@
       .forEach(function (x) { x.e.code = nextCode(data, x.e.type, x.e.date); changed = true; });
     return changed;
   }
-  // 리스트 정렬: 날짜 순, 같은 날이면 채번 순
+  // 매출·매입리스트 정렬: 채번코드 순 (연-월이 빠른 달부터, 같은 달이면 순번 순)
+  function byCode(a, b) {
+    var ma = String(a.code || "").slice(3, 10), mb = String(b.code || "").slice(3, 10);
+    if (ma !== mb) return ma < mb ? -1 : 1;
+    var d = codeSeq(a) - codeSeq(b);
+    return d || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+  // 전체 내역 정렬: 날짜 순, 같은 날이면 채번 순
   function byDateCode(a, b) {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
     return codeSeq(a) - codeSeq(b);
@@ -955,7 +962,7 @@
       else if (pay && e.pay !== pay) return false;
       if (q && ((e.partner || "") + " " + (e.memo || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
-    }).sort(byDateCode);
+    }).sort(byCode);
   }
 
   function renderListView() {
@@ -1023,7 +1030,7 @@
     }
     var all = state.entries.filter(function (e) { return e.type === view && inPeriod(e); }).length;
     $("lvNote").textContent = rows.length === all
-      ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 날짜가 빠른 순으로 보여요. 채번코드는 입력한 순서대로 달마다 001번부터 붙고, 지운 거래의 번호는 다시 쓰지 않아요."
+      ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 채번코드 순으로 보여요. 채번코드는 입력한 순서대로 달마다 001번부터 붙고, 지운 거래의 번호는 다시 쓰지 않아요."
       : "검색 조건에 맞는 " + rows.length + "건을 보여요 (이 기간 전체 " + all + "건).";
   }
 
