@@ -83,6 +83,11 @@
   table.f td.rate { text-align: center; width: 60px; white-space: nowrap; }
   table.f td.sh { background: #d9d9d9; }
   table.f td.val { color: #0b3d91; font-weight: 600; }
+  table.f td.in { padding: 2px; background: #fff; }
+  table.f input.vin { width: 100%; min-width: 100px; box-sizing: border-box; border: 1px solid #9db4e0; border-radius: 4px; padding: 3px 5px; font: inherit; text-align: right; color: #0b3d91; font-weight: 600; background: #f5f9ff; font-variant-numeric: tabular-nums; }
+  table.f input.vin.txt { text-align: left; }
+  table.f input.vin:focus { outline: 2px solid #4a7bd0; background: #fff; }
+  table.f input.vin::placeholder { color: #a7b3c9; font-weight: 400; }
   table.f tr.sum td { font-weight: 700; }
   table.f td.memo, table.f th.memo { border: 0; background: #fff8d6; color: #6b5200; font-size: 12px; width: 260px; min-width: 200px; text-align: left; font-weight: 400; }
   table.f th.memo { background: transparent; }
@@ -99,6 +104,8 @@
     #ledgerNav, header, .period, #vatRange, .range, .cards, .formbar, .warn, .noprint, .memo, .memo-box, .ref, a.edit { display: none !important; }
     main { padding: 0; max-width: none; }
     .sheet { border: 0; padding: 0; }
+    table.f input.vin { border: 0; background: transparent; padding: 0; }
+    table.f input.vin::placeholder { color: transparent; }
   }
 </style>
 </head>
@@ -128,7 +135,7 @@
   <div class="cards">
     <div class="card out"><div class="t">매출세액 (부가세예수금)</div><div class="v" id="sumOut">0원</div><div class="s" id="sumOutS"></div></div>
     <div class="card in"><div class="t">공제받을 매입세액 (부가세대급금)</div><div class="v" id="sumIn">0원</div><div class="s" id="sumInS"></div></div>
-    <div class="card due"><div class="t" id="dueT">납부할 세액</div><div class="v" id="sumDue">0원</div><div class="s">매출세액 − 공제받을 매입세액</div></div>
+    <div class="card due"><div class="t" id="dueT">납부할 세액</div><div class="v" id="sumDue">0원</div><div class="s">신고서 (30) 차감 납부할 세액</div></div>
   </div>
 
   <!-- 신고서·첨부서류 (국세청 배포 양식: 부가가치세법 시행규칙 별지 서식) -->
@@ -170,8 +177,7 @@
     <p style="margin:0 0 8px">세율 10%(영세율 0%), 일반과세자 과세기간(1기 1~6월, 2기 7~12월), 예정·확정 신고 구분. 매출·매입은 <b>세금계산서 작성일자</b> 기준으로 모아요.</p>
     <div class="todo">
       앞으로 보완할 내용<br>
-      · 예정고지세액·예정신고 미환급세액·가산세 등 직접 입력 칸 저장<br>
-      · 신용카드매출전표등 발행세액공제, 전자신고세액공제, 의제매입세액 공제, 영세율·대손세액<br>
+      · 신용카드매출전표등 발행세액공제·의제매입세액·대손세액 자동 계산 (지금은 신고서에 직접 입력)<br>
       · 매출처별·매입처별 계산서합계표(면세), 간이과세자 신고서(제44호)
     </div>
     <p class="note">이 화면은 신고 준비를 돕는 작성본이에요. 실제 신고는 홈택스에서 하고, 금액은 세무사와 꼭 확인하세요.</p>
@@ -195,6 +201,31 @@
     easy = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
     var j = LedgerSync.read(LedgerSync.KEYS.journalEntries, []);
     journal = Array.isArray(j) ? j : [];
+    var v = LedgerSync.read(LedgerSync.KEYS.vatInputs, {});
+    vatInputs = (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+  }
+  // ---------- 신고서 직접 입력 칸 (원본: easyLedger.vatInputs, 신고 기간마다 따로 저장) ----------
+  var vatInputs = {};
+  function canInput() { return termId !== "y" && termId !== "custom"; }   // 연간·직접 입력 기간은 신고 기간이 아니라 입력 안 받음
+  function inputKey() { return year + "-" + termId; }
+  function curInputs() { return canInput() ? (vatInputs[inputKey()] || {}) : {}; }
+  function parseNum(s) {
+    s = String(s == null ? "" : s).replace(/[,\s원]/g, "").replace(/^△/, "-");
+    if (s === "" || s === "-") return null;
+    var n = Math.round(Number(s));
+    return isFinite(n) ? n : NaN;
+  }
+  function saveInput(k, f, val) {
+    var box;
+    if (k === "_refund") box = vatInputs._refund || (vatInputs._refund = {});
+    else box = (vatInputs[inputKey()] || (vatInputs[inputKey()] = {}))[k] || (vatInputs[inputKey()][k] = {});
+    if (val === null || val === "") delete box[f]; else box[f] = val;
+    if (k !== "_refund") {
+      if (!Object.keys(box).length) delete vatInputs[inputKey()][k];
+      if (!Object.keys(vatInputs[inputKey()]).length) delete vatInputs[inputKey()];
+    }
+    localStorage.setItem(LedgerSync.KEYS.vatInputs, JSON.stringify(vatInputs));
+    LedgerSync.markSeen();
   }
 
   function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
@@ -289,8 +320,9 @@
   function z() { return { a: 0, t: 0, n: 0 }; }
   function add(o, a, t) { o.a += a; o.t += t; o.n++; return o; }
   // 신고서 각 칸의 금액(a)·세액(t)·매수(n) 계산
-  function calc(rows) {
+  function calc(rows, I) {
     var V = {};
+    I = I || {};
     ["l1", "l3", "l4", "l10", "l44", "c5", "c7", "s89", "s90"].forEach(function (k) { V[k] = z(); });
     var salePartners = {}, buyPartners = {}, cardPartners = {};
     rows.forEach(function (x) {
@@ -308,12 +340,28 @@
         agg(cardPartners, x.partner, a, x.vat);
       } else if (x.group === "i_exempt") add(V.s90, a, 0);
     });
-    V.l9 = { a: V.l1.a + V.l3.a + V.l4.a, t: V.l1.t + V.l3.t + V.l4.t };
+    // 직접 입력 칸 (신고 기간별 저장값)
+    ["l2", "l5", "l6", "l7", "l8", "l11", "l12", "l13", "l14", "l17", "l19", "l20",
+     "l22", "l23", "l24", "l25", "l26", "l27", "l28", "l29"].forEach(function (k) {
+      var o = I[k] || {};
+      V[k] = { a: +o.a || 0, t: +o.t || 0 };
+    });
+    var sumOf = function (ks, sign) {
+      var o = { a: 0, t: 0 };
+      ks.forEach(function (k, i) { var s = sign ? sign[i] : 1; o.a += s * V[k].a; o.t += s * V[k].t; });
+      return o;
+    };
+    // (10) 일반매입: 일반분개장 135 차변이 모두 여기로 들어오므로, (12) 고정자산매입에 옮겨 적은 만큼 뺀다 (두 번 세지 않게)
+    V.l10auto = { a: V.l10.a, t: V.l10.t };
+    V.l10.a -= V.l12.a; V.l10.t -= V.l12.t;
     V.l15 = { a: V.l44.a, t: V.l44.t };
-    V.l16 = { a: V.l10.a + V.l15.a, t: V.l10.t + V.l15.t };
-    V.l18 = { a: V.l16.a, t: V.l16.t };
+    V.l9 = sumOf(["l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8"]);
+    V.l16 = sumOf(["l10", "l11", "l12", "l13", "l14", "l15"], [1, -1, 1, 1, 1, 1]);
+    V.l18 = sumOf(["l16", "l17"], [1, -1]);
     V.da = V.l9.t - V.l18.t;          // ㉰ 납부(환급)세액
-    V.l30 = V.da;                      // (30) = ㉰ - ㉱ - … + ㉹ (경감·공제, 예정고지 등은 지금 0)
+    V.l21 = sumOf(["l19", "l20"]);    // ㉱
+    // (30) = ㉰ - ㉱ - ㉲ - ㉳ - ㉴ - ㉵ - ㉶ - ㉷ - ㉸ + ㉹
+    V.l30 = V.da - V.l21.t - V.l22.t - V.l23.t - V.l24.t - V.l25.t - V.l26.t - V.l27.t - V.l28.t + V.l29.t;
     V.salePartners = salePartners; V.buyPartners = buyPartners; V.cardPartners = cardPartners;
     return V;
   }
@@ -327,6 +375,16 @@
   function n0(v) { return v ? num(v) : ""; }              // 0이면 빈칸
   function cell(txt, cls, span) { return "<td" + (cls ? ' class="' + cls + '"' : "") + (span || "") + ">" + txt + "</td>"; }
   function amt(v) { return cell(n0(v), "amt val"); }
+  // 글자 입력 칸 (환급 계좌 — 신고 기간과 상관없이 하나만 저장)
+  function txtCell(f, ph) {
+    var v = (vatInputs._refund || {})[f] || "";
+    return '<td class="in"><input class="vin txt" data-k="_refund" data-f="' + f + '" value="' + esc(v) + '" placeholder="' + ph + '"></td>';
+  }
+  // 직접 입력 칸: 신고 기간을 골랐을 때만 입력 가능 (연간·직접 입력 기간은 회색 글자로 보여만 줌)
+  function inCell(k, f, v) {
+    if (!canInput()) return cell(n0(v), "amt");
+    return '<td class="amt in"><input class="vin" inputmode="numeric" data-k="' + k + '" data-f="' + f + '" value="' + (v ? num(v) : "") + '" placeholder="직접 입력"></td>';
+  }
   function memo(txt) { return '<td class="memo">' + (txt ? "📝 " + txt : "") + "</td>"; }
   function cs(n) { return ' colspan="' + n + '"'; }
   function rs(n) { return ' rowspan="' + n + '"'; }
@@ -360,6 +418,9 @@
       "") ;
     h = h.replace("<h3>", '<div class="chk">[' + (pre ? "√" : " ") + "]예정 [" + (fin ? "√" : " ") + "]확정 [ ]기한후과세표준 [ ]영세율 등 조기환급</div><h3>");
     h += missingBiz(b);
+    h += canInput()
+      ? '<div class="memo-box">✏️ <b>파란 입력 칸</b>은 직접 적는 칸이에요. 적고 Enter를 누르거나 다른 곳을 누르면 바로 저장되고(' + year + "년 " + c.t.name + ' 신고서에만), 합계 (9)·(16)·(18)·㉰·(21)·(30)이 다시 계산돼요. 지우려면 칸을 비우세요.</div>'
+      : '<div class="memo-box">✏️ 직접 입력 칸은 위에서 <b>신고 기간(1기 예정·1기 확정·2기 예정·2기 확정)</b>을 골라야 적을 수 있어요. 연간·직접 입력 기간은 자동 취합 금액만 보여요.</div>';
     h += '<div class="hint"><span>※ 제2쪽 및 제3쪽의 작성방법을 읽고 작성하시기 바랍니다.</span><span>(6쪽 중 제1쪽)</span></div>';
     // 사업자 인적사항
     h += '<table class="f"><tr><th>관리번호</th>' + cell("", "sh", cs(3)) + "<th>처리기간</th>" + cell("즉시", "c") + memo("") + "</tr>" +
@@ -372,37 +433,40 @@
     // ① 신고내용
     var R = function (label, no, a, rate, t, m, opt) {
       opt = opt || {};
+      var k = "l" + no, inA = opt.inA && !opt.shA, inT = opt.inT && !opt.shT;
       return "<tr" + (opt.sum ? ' class="sum"' : "") + ">" + label + cell("(" + no + ")", "no") +
-        (opt.shA ? cell("", "sh") : amt(a)) + cell(rate || "", "rate") + (opt.shT ? cell("", "sh") : amt(t)) + memo(m) + "</tr>";
+        (opt.shA ? cell("", "sh") : inA ? inCell(k, "a", a) : amt(a)) + cell(rate || "", "rate") +
+        (opt.shT ? cell("", "sh") : inT ? inCell(k, "t", t) : amt(t)) + memo(m) + "</tr>";
     };
     h += "<h4>① 신고내용</h4><table class=\"f\"><tr><th" + cs(3) + ">구분</th><th></th><th>금액</th><th>세율</th><th>세액</th><th class=\"memo\"></th></tr>";
     h += R("<th" + rs(9) + ">과세<br>표준<br>및<br>매출<br>세액</th><th" + rs(4) + ">과세</th>" + cell("세금계산서 발급분"), 1, V.l1.a, "10/100", V.l1.t,
       "매입매출장 <b>매출</b> 중 증빙이 <b>세금계산서</b>이고 '발행'인 거래의 공급가액·부가세 합계 (작성일자 기준).");
-    h += R(cell("매입자발행 세금계산서"), 2, 0, "10/100", 0, "매입자가 세무서 확인을 받아 발행한 세금계산서. 해당 있으면 직접 적어요 (지금은 0).");
+    h += R(cell("매입자발행 세금계산서"), 2, V.l2.a, "10/100", V.l2.t, "<b>✏️ 직접 입력</b> — " + "매입자가 세무서 확인을 받아 발행한 세금계산서가 있을 때만 금액·세액을 적어요.", { inA: 1, inT: 1 });
     h += R(cell("신용카드·현금영수증 발행분"), 3, V.l3.a, "10/100", V.l3.t, "매입매출장 <b>매출</b> 중 증빙이 <b>카드영수증·현금영수증</b>인 거래.");
     h += R(cell("기타(정규영수증 외 매출분)"), 4, V.l4.a, "10/100", V.l4.t,
       "매입매출장 매출 중 <b>증빙 없음</b> + 일반분개장 <b>부가세예수금(255) 대변</b>. 일반분개장은 공급가액이 없어 세액×10으로 넣었어요 — 증빙이 세금계산서·카드면 (1)·(3)으로 옮기세요.");
-    h += R("<th" + rs(2) + ">영세율</th>" + cell("세금계산서 발급분"), 5, 0, "0/100", 0, "수출 등 영세율 매출 중 세금계산서 발급분. 이 프로그램은 아직 영세율을 따로 입력하지 않아요 (해당 시 직접).");
-    h += R(cell("기타"), 6, 0, "0/100", 0, "직수출 등 세금계산서 발급의무가 없는 영세율 매출 (해당 시 직접).");
-    h += R(cell("예정신고 누락분", "", cs(2)), 7, 0, "", 0, "확정신고 때만: 예정신고에서 빠뜨린 매출. 제4쪽 (40) 합계를 적어요.");
-    h += R(cell("대손세액 가감", "", cs(2)), 8, 0, "", 0, "외상매출금을 못 받게 되어 대손세액공제를 받으면 △(빼기)로 적어요 (대손세액 공제신고서 첨부).");
-    h += R(cell("합계", "", cs(2)), 9, V.l9.a, "㉮", V.l9.t, "(1)~(8)의 합. 세액이 <b>매출세액 ㉮</b>예요.", { sum: true });
+    h += R("<th" + rs(2) + ">영세율</th>" + cell("세금계산서 발급분"), 5, V.l5.a, "0/100", 0, "<b>✏️ 직접 입력</b> — " + "수출 등 영세율 매출 중 세금계산서 발급분 (내국신용장·구매확인서 등). 세율 0%라 세액은 없어요.", { inA: 1 });
+    h += R(cell("기타"), 6, V.l6.a, "0/100", 0, "<b>✏️ 직접 입력</b> — " + "직수출 등 세금계산서 발급의무가 없는 영세율 매출 (해당 시).", { inA: 1 });
+    h += R(cell("예정신고 누락분", "", cs(2)), 7, V.l7.a, "", V.l7.t, "<b>✏️ 직접 입력</b> — " + "확정신고 때만: 예정신고에서 빠뜨린 매출. 제4쪽 (40)에도 같은 값이 보여요.", { inA: 1, inT: 1 });
+    h += R(cell("대손세액 가감", "", cs(2)), 8, 0, "", V.l8.t, "<b>✏️ 직접 입력</b> — " + "외상매출금을 못 받게 되어 대손세액공제를 받으면 <b>마이너스(-)</b>로 적어요 (예: -100000). 대손세액 공제신고서 첨부.", { shA: true, inT: 1 });
+    h += R(cell("합계", "", cs(2)), 9, V.l9.a, "㉮", V.l9.t, "(1)~(8)의 합 (자동 계산). 세액이 <b>매출세액 ㉮</b>예요.", { sum: true });
 
     h += R("<th" + rs(9) + ">매입<br>세액</th><th" + rs(3) + ">세금계산서<br>수취분</th>" + cell("일반매입"), 10, V.l10.a, "", V.l10.t,
-      "매입매출장 <b>매입</b> 중 증빙이 <b>세금계산서</b>이고 '발행'인 거래 + 일반분개장 <b>부가세대급금(135) 차변</b> (세액×10을 금액으로). 일반분개장 건이 고정자산·카드면 (12)·(15)로 옮기세요.");
-    h += R(cell("수출기업 수입분 납부유예"), 11, 0, "", 0, "수입 부가세 납부유예를 승인받은 수출기업만 (금액란은 적지 않아요).", { shA: true });
-    h += R(cell("고정자산매입"), 12, 0, "", 0, "기계·차량·건물 등 고정자산을 세금계산서로 산 금액. 일반분개장 고정자산 전표를 보고 직접 옮겨 적어요.");
-    h += R(cell("예정신고 누락분", "", cs(2)), 13, 0, "", 0, "확정신고 때만: 예정신고에서 빠뜨린 매입. 제4쪽 (43) 합계.");
-    h += R(cell("매입자발행 세금계산서", "", cs(2)), 14, 0, "", 0, "세무서 거래사실확인 통지를 받고 발행한 매입자발행 세금계산서 (해당 시).");
+      "매입매출장 <b>매입</b> 중 증빙이 <b>세금계산서</b>이고 '발행'인 거래 + 일반분개장 <b>부가세대급금(135) 차변</b> (세액×10을 금액으로). 그중 고정자산은 (12)에 적으면 여기서 그만큼 자동으로 빠져요." +
+      (V.l12.a || V.l12.t ? " (자동 취합 " + num(V.l10auto.a) + " / " + num(V.l10auto.t) + " − (12))" : ""));
+    h += R(cell("수출기업 수입분 납부유예"), 11, 0, "", V.l11.t, "<b>✏️ 직접 입력</b> — " + "수입 부가세 납부유예를 승인받은 수출기업만 (금액란은 적지 않아요). (16)에서 빠져요.", { shA: true, inT: 1 });
+    h += R(cell("고정자산매입"), 12, V.l12.a, "", V.l12.t, "<b>✏️ 직접 입력</b> — " + "기계·차량·건물 등 고정자산을 세금계산서로 산 금액. 일반분개장 고정자산 전표(135 차변)를 보고 옮겨 적으면 (10)에서 자동으로 빠져요.", { inA: 1, inT: 1 });
+    h += R(cell("예정신고 누락분", "", cs(2)), 13, V.l13.a, "", V.l13.t, "<b>✏️ 직접 입력</b> — " + "확정신고 때만: 예정신고에서 빠뜨린 매입. 제4쪽 (43)에도 같은 값이 보여요.", { inA: 1, inT: 1 });
+    h += R(cell("매입자발행 세금계산서", "", cs(2)), 14, V.l14.a, "", V.l14.t, "<b>✏️ 직접 입력</b> — " + "세무서 거래사실확인 통지를 받고 발행한 매입자발행 세금계산서 (해당 시).", { inA: 1, inT: 1 });
     h += R(cell("그 밖의 공제매입세액", "", cs(2)), 15, V.l15.a, "", V.l15.t, "제4쪽 (52) 합계. 지금은 매입매출장 <b>매입</b> 중 증빙이 <b>카드영수증·현금영수증</b>인 거래 = (44).");
     h += R(cell("합계 (10)-(11)+(12)+(13)+(14)+(15)", "", cs(2)), 16, V.l16.a, "", V.l16.t, "계산식대로 자동 계산.", { sum: true });
-    h += R(cell("공제받지 못할 매입세액", "", cs(2)), 17, 0, "", 0, "세금계산서는 받았지만 공제 안 되는 매입(접대비, 비영업용 승용차, 사업무관 등). 제4쪽 (56) 합계 — 공제받지 못할 매입세액 명세서(제22호) 첨부. 증빙 없는 매입은 신고서에 아예 넣지 않아요.");
+    h += R(cell("공제받지 못할 매입세액", "", cs(2)), 17, V.l17.a, "", V.l17.t, "<b>✏️ 직접 입력</b> — " + "세금계산서는 받았지만 공제 안 되는 매입(접대비, 비영업용 승용차, 사업무관 등). 제4쪽 (56) 합계 — 공제받지 못할 매입세액 명세서(제22호) 첨부. 증빙 없는 매입은 신고서에 아예 넣지 않아요.", { inA: 1, inT: 1 });
     h += R(cell("차감계 (16)-(17)", "", cs(2)), 18, V.l18.a, "㉯", V.l18.t, "세액이 <b>매입세액 ㉯</b>예요.", { sum: true });
 
     h += "<tr class=\"sum\">" + cell("<b>납부(환급)세액 (매출세액㉮ - 매입세액㉯)</b>", "", cs(4)) + cell("", "sh") + cell("㉰", "rate") + amt(V.da) + memo("㉮ − ㉯. 마이너스면 환급이에요.") + "</tr>";
-    h += R("<th" + rs(3) + ">경감·<br>공제<br>세액</th>" + cell("그 밖의 경감·공제세액", "", cs(2)), 19, 0, "", 0, "제4쪽 (63) 합계: 전자신고세액공제(확정신고 때 직접 전자신고하면 1만원), 전자세금계산서 발급세액공제 등 (해당 시 직접).", { shA: true });
-    h += R(cell("신용카드매출전표등 발행공제 등", "", cs(2)), 20, 0, "", 0, "개인사업자 중 소매·음식·숙박업 등만: 카드·현금영수증 매출의 1.3% (연 1,000만원 한도, 2026년까지). 법인은 해당 없음. 지금은 0 (보완 예정).");
-    h += R(cell("합계", "", cs(2)), 21, 0, "㉱", 0, "(19)+(20).", { sum: true });
+    h += R("<th" + rs(3) + ">경감·<br>공제<br>세액</th>" + cell("그 밖의 경감·공제세액", "", cs(2)), 19, 0, "", V.l19.t, "<b>✏️ 직접 입력</b> — " + "전자신고세액공제(확정신고 때 직접 전자신고하면 1만원), 전자세금계산서 발급세액공제 등 (해당 시). 제4쪽 (63)에도 같은 값이 보여요.", { shA: true, inT: 1 });
+    h += R(cell("신용카드매출전표등 발행공제 등", "", cs(2)), 20, V.l20.a, "", V.l20.t, "<b>✏️ 직접 입력</b> — " + "개인사업자 중 소매·음식·숙박업 등만: 금액엔 카드·현금영수증 매출액, 세액엔 그 1.3% (연 1,000만원 한도, 2026년까지). 법인은 해당 없음.", { inA: 1, inT: 1 });
+    h += R(cell("합계", "", cs(2)), 21, V.l21.a, "㉱", V.l21.t, "(19)+(20) (자동 계산).", { sum: true });
     var etc = [
       [22, "소규모 개인사업자 부가가치세 감면세액", "㉲", "조세특례제한법에 따른 감면 대상만 (해당 시)."],
       [23, "예정신고 미환급세액", "㉳", "확정신고 때만: 예정신고에서 환급세액으로 신고했는데 아직 돌려받지 않은 세액."],
@@ -414,16 +478,15 @@
       [29, "가산세액 계", "㉹", "늦게 신고·발급했거나 잘못 신고했을 때만. 제4쪽 (84) 합계."]
     ];
     etc.forEach(function (x) {
-      var sh = x[0] >= 26 && x[0] <= 28;
-      h += R(cell(x[1], "", cs(3)), x[0], 0, x[2], 0, x[3] + (x[0] === 24 ? " 지금은 0으로 두었어요 — 고지서 금액을 신고 때 직접 넣으세요 (저장 기능 보완 예정)." : ""), { shA: sh });
+      h += R(cell(x[1], "", cs(3)), x[0], 0, x[2], V["l" + x[0]].t, "<b>✏️ 직접 입력</b> — " + x[3], { shA: x[0] >= 26 && x[0] <= 28, inT: 1 });
     });
     h += "<tr class=\"sum\">" + cell("<b>차감·가감하여 납부할 세액(환급받을 세액) (㉰-㉱-㉲-㉳-㉴-㉵-㉶-㉷-㉸+㉹)</b>", "", cs(5)) + cell("(30)", "rate") + amt(V.l30 || 0) +
-      memo("최종 <b>납부할 세액</b> (마이너스면 환급받을 세액).") + "</tr>";
+      memo("최종 <b>납부할 세액</b> (자동 계산, 마이너스면 환급받을 세액).") + "</tr>";
     h += "<tr>" + cell("총괄 납부 사업자가 납부할 세액(환급받을 세액)", "c", cs(6)) + cell("") + memo("주사업장 총괄 납부 사업자만.") + "</tr></table>";
 
     // ②~⑤
-    h += '<table class="f" style="margin-top:8px"><tr><th>② 국세환급금 계좌신고</th><th>거래은행</th>' + cell("") + "<th>은행·지점</th><th>계좌번호</th>" + cell("") +
-      memo((V.l30 < 0 ? "<b>환급</b>이 나오니 " : "") + "(30)이 환급받을 세액일 때만 환급받을 계좌를 적어요.") + "</tr>" +
+    h += '<table class="f" style="margin-top:8px"><tr><th>② 국세환급금 계좌신고</th><th>거래은행</th>' + txtCell("bank", "예: 국민은행 OO지점") + "<th>은행·지점</th><th>계좌번호</th>" + txtCell("account", "계좌번호") +
+      memo("<b>✏️ 직접 입력</b> — " + (V.l30 < 0 ? "<b>환급</b>이 나오니 " : "") + "(30)이 환급받을 세액일 때만 환급받을 계좌를 적어요. 한 번 적으면 모든 신고 기간에 같이 보여요.") + "</tr>" +
       "<tr><th>③ 폐업 신고</th><th>폐업일</th>" + cell("") + "<th>폐업 사유</th>" + cell("", "", cs(2)) + memo("사업을 폐업하고 확정신고하는 경우만.") + "</tr>" +
       "<tr><th>④ 영세율 상호주의</th>" + cell("해당[ ] 미해당[ ]", "c") + "<th>적용구분</th>" + cell("") + "<th>업종 / 해당 국가</th>" + cell("") + memo("영세율 매출이 있고 상호주의가 적용되는 경우만.") + "</tr></table>";
     h += '<h4>⑤ 과세표준명세</h4><table class="f"><tr><th></th><th>업태</th><th>종목</th><th>생산요소</th><th>업종 코드</th><th>금액</th><th class="memo"></th></tr>' +
@@ -438,16 +501,16 @@
       "<p><b>세무서장</b> 귀하 &nbsp; · 첨부서류: 매출처별·매입처별 세금계산서합계표, 신용카드매출전표등 수령명세서, 공제받지 못할 매입세액 명세서 등 (해당 서류)</p></div>";
 
     // 제4쪽 (해당 사항이 있는 사업자만)
-    h += '<h4>제4쪽 (해당 사항이 있는 사업자만 사용)</h4><table class="f"><tr><th' + cs(3) + '>구분</th><th></th><th>금액</th><th>세율</th><th>세액</th><th class="memo"></th></tr>';
+    h += '<h4>제4쪽 (해당 사항이 있는 사업자만 사용)</h4><div class="memo-box">📝 제4쪽의 합계 칸 (40)·(43)·(56)·(63)·(84)에는 제1쪽에 직접 입력한 (7)·(13)·(17)·(19)·(29) 값이 그대로 보여요. 세부 칸은 나눠 적을 때 참고용이에요.</div><table class="f"><tr><th' + cs(3) + '>구분</th><th></th><th>금액</th><th>세율</th><th>세액</th><th class="memo"></th></tr>';
     var R4 = function (label, no, a, rate, t, m, opt) { return R(label, no, a, rate, t, m, opt); };
     h += R4("<th" + rs(8) + ">예정신고<br>누락분<br>명세</th><th" + rs(5) + ">(7)매출</th>" + cell("과세 세금계산서"), 36, 0, "10/100", 0, "확정신고 때 예정신고에서 빠진 매출만 (아래 (40)까지 같아요).");
     h += R4(cell("과세 기타"), 37, 0, "10/100", 0, "");
     h += R4(cell("영세율 세금계산서"), 38, 0, "0/100", 0, "", { shT: true });
     h += R4(cell("영세율 기타"), 39, 0, "0/100", 0, "", { shT: true });
-    h += R4(cell("합계"), 40, 0, "", 0, "→ 제1쪽 (7)", { sum: true });
+    h += R4(cell("합계"), 40, V.l7.a, "", V.l7.t, "→ 제1쪽 (7)", { sum: true });
     h += R4("<th" + rs(3) + ">(13)매입</th>" + cell("세금계산서"), 41, 0, "", 0, "확정신고 때 예정신고에서 빠진 매입만.");
     h += R4(cell("그 밖의 공제매입세액"), 42, 0, "", 0, "");
-    h += R4(cell("합계"), 43, 0, "", 0, "→ 제1쪽 (13)", { sum: true });
+    h += R4(cell("합계"), 43, V.l13.a, "", V.l13.t, "→ 제1쪽 (13)", { sum: true });
     h += R4("<th" + rs(9) + ">(15)<br>그 밖의<br>공제<br>매입세액<br>명세</th><th" + rs(2) + ">신용카드매출전표등<br>수령명세서 제출분</th>" + cell("일반매입"), 44, V.l44.a, "", V.l44.t,
       "매입매출장 <b>매입</b> 중 증빙이 <b>카드영수증·현금영수증</b>인 거래. 신용카드매출전표등 수령명세서(제16호) 첨부.");
     h += R4(cell("고정자산매입"), 45, 0, "", 0, "카드로 산 고정자산 (해당 시 직접).");
@@ -461,10 +524,10 @@
     h += R4("<th" + rs(4) + ">(17)<br>공제받지<br>못할<br>매입세액<br>명세</th>" + cell("공제받지 못할 매입세액", "", cs(2)), 53, 0, "", 0, "공제받지 못할 매입세액 명세서(제22호) 2번 합계.");
     h += R4(cell("공통매입세액 중 면세사업등 해당 세액", "", cs(2)), 54, 0, "", 0, "과세·면세 사업을 같이 하는 경우만 (제22호 3번).");
     h += R4(cell("대손처분받은 세액", "", cs(2)), 55, 0, "", 0, "");
-    h += R4(cell("합계", "", cs(2)), 56, 0, "", 0, "→ 제1쪽 (17)", { sum: true });
+    h += R4(cell("합계", "", cs(2)), 56, V.l17.a, "", V.l17.t, "→ 제1쪽 (17)", { sum: true });
     var l19 = [[57, "전자신고 세액공제"], [58, "전자세금계산서 발급세액 공제"], [59, "일반택시 운송사업자 경감세액"], [60, "대리납부 세액공제"], [61, "현금영수증사업자 세액공제"], [62, "기타"], [63, "합계"]];
     l19.forEach(function (x, i) {
-      h += R4((i === 0 ? "<th" + rs(7) + ">(19)<br>그 밖의<br>경감·공제<br>세액 명세</th>" : "") + cell(x[1], "", cs(2)), x[0], 0, "", 0,
+      h += R4((i === 0 ? "<th" + rs(7) + ">(19)<br>그 밖의<br>경감·공제<br>세액 명세</th>" : "") + cell(x[1], "", cs(2)), x[0], 0, "", x[0] === 63 ? V.l19.t : 0,
         x[0] === 57 ? "확정신고를 직접 전자신고하면 1만원 (해당 시 직접)." : x[0] === 58 ? "직전 연도 공급가액 3억원 이하 개인사업자의 전자세금계산서 발급 건당 200원 (해당 시)." : x[0] === 63 ? "→ 제1쪽 (19)" : "",
         { shA: true, sum: x[0] === 63 });
     });
@@ -475,7 +538,7 @@
       [79, "현금매출명세서 불성실", "1/100"], [80, "부동산임대공급가액명세서 불성실", "1/100"], [81, "매입자 납부특례 거래계좌 미사용", ""], [82, "매입자 납부특례 거래계좌 지연입금", ""],
       [83, "신용카드매출전표 등 수령명세서 미제출·과다기재", "5/1,000"], [84, "합계", ""]];
     l29.forEach(function (x, i) {
-      h += R4((i === 0 ? "<th" + rs(l29.length) + ">(29)<br>가산세액<br>명세</th>" : "") + cell(x[1], "", cs(2)), x[0], 0, x[2] || (x[0] === 84 ? "" : "제6쪽 참조"), 0,
+      h += R4((i === 0 ? "<th" + rs(l29.length) + ">(29)<br>가산세액<br>명세</th>" : "") + cell(x[1], "", cs(2)), x[0], 0, x[2] || (x[0] === 84 ? "" : "제6쪽 참조"), x[0] === 84 ? V.l29.t : 0,
         i === 0 ? "가산세는 늦게·잘못 신고하거나 세금계산서를 늦게·안 발급한 경우만 적어요. 해당 없으면 모두 빈칸이에요." : x[0] === 84 ? "→ 제1쪽 (29)" : "",
         { sum: x[0] === 84, shA: x[0] === 84 });
     });
@@ -628,7 +691,7 @@
     $("taxWarn").textContent = warn;
 
     var rows = collect();
-    var V = calc(rows);
+    var V = calc(rows, curInputs());
 
     // 요약 카드 (신고서 ㉮·㉯·(30) 칸과 같은 값)
     $("sumOut").textContent = won(V.l9.t);
@@ -673,6 +736,20 @@
     if (bt) { formTab = bt.dataset.f; render(); }
   });
   $("memoOn").addEventListener("change", render);
+  // 신고서 직접 입력 칸: 다 적고 칸을 벗어나면 저장 → 다시 계산
+  $("formArea").addEventListener("change", function (e) {
+    var el = e.target.closest("input.vin");
+    if (!el) return;
+    var k = el.dataset.k, f = el.dataset.f;
+    if (k === "_refund") { saveInput(k, f, el.value.trim()); render(); return; }
+    var n = parseNum(el.value);
+    if (isNaN(n)) { alert("숫자만 적어 주세요. (마이너스는 -100000처럼)"); render(); return; }
+    saveInput(k, f, n === 0 ? null : n);
+    render();
+  });
+  $("formArea").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.matches("input.vin")) e.target.blur();
+  });
   $("btnPrint").addEventListener("click", function () { window.print(); });
 
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다

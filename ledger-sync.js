@@ -30,7 +30,8 @@
     easy: "easyLedger.v1",
     journalEntries: "easyLedger.journal.entries",
     journalAccounts: "easyLedger.journal.accounts",
-    workOrders: "easyLedger.workOrders"
+    workOrders: "easyLedger.workOrders",
+    vatInputs: "easyLedger.vatInputs"   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
   var PAGES = [
