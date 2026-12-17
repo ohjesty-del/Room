@@ -174,7 +174,7 @@
   .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .lv-head h2 { margin: 0; }
   .lv-filter { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .lv-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .lv-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
   .lv-sum div { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
   .lv-sum .t { font-size: 13px; color: var(--muted); }
   .lv-sum .v { font-size: 18px; font-weight: 700; }
@@ -222,17 +222,7 @@
   </div>
 
   <!-- 기간 선택 -->
-  <div class="period">
-    <div class="seg" id="periodMode">
-      <button data-mode="month" class="on">월별</button>
-      <button data-mode="quarter">분기별</button>
-      <button data-mode="year">연간</button>
-    </div>
-    <button id="prevPeriod" aria-label="이전 기간">◀</button>
-    <div class="label" id="periodLabel"></div>
-    <button id="nextPeriod" aria-label="다음 기간">▶</button>
-    <button id="thisPeriod" class="small">오늘로</button>
-  </div>
+  <div id="periodBar"></div>
 
   <div id="viewMain">
   <!-- 요약 카드 -->
@@ -398,7 +388,6 @@
       </div>
     </div>
     <div class="lv-sum">
-      <div><div class="t">건수</div><div class="v" id="lvCnt">0건</div></div>
       <div><div class="t">공급가액 합계</div><div class="v" id="lvSupply">0원</div></div>
       <div><div class="t">부가세 합계</div><div class="v" id="lvVat">0원</div></div>
       <div><div class="t">합계금액</div><div class="v" id="lvTotal">0원</div></div>
@@ -639,36 +628,10 @@
     return Math.floor(supply / 10);
   }
 
-  // ---------- 기간 ----------
-  var now = new Date();
-  var period = { mode: "month", year: now.getFullYear(), month: now.getMonth() + 1, quarter: Math.floor(now.getMonth() / 3) + 1 };
-
-  function periodRange() {
-    var y = period.year, start, end;
-    if (period.mode === "month") { start = [y, period.month]; end = [y, period.month]; }
-    else if (period.mode === "quarter") { start = [y, (period.quarter - 1) * 3 + 1]; end = [y, period.quarter * 3]; }
-    else { start = [y, 1]; end = [y, 12]; }
-    return { from: start[0] + "-" + pad(start[1]) + "-01", to: end[0] + "-" + pad(end[1]) + "-31" };
-  }
-  function periodText() {
-    if (period.mode === "month") return period.year + "년 " + period.month + "월";
-    if (period.mode === "quarter") return period.year + "년 " + period.quarter + "분기";
-    return period.year + "년 전체";
-  }
-  function movePeriod(step) {
-    if (period.mode === "month") {
-      period.month += step;
-      if (period.month < 1) { period.month = 12; period.year--; }
-      if (period.month > 12) { period.month = 1; period.year++; }
-    } else if (period.mode === "quarter") {
-      period.quarter += step;
-      if (period.quarter < 1) { period.quarter = 4; period.year--; }
-      if (period.quarter > 4) { period.quarter = 1; period.year++; }
-    } else {
-      period.year += step;
-    }
-    render();
-  }
+  // ---------- 기간 (공통 기간 막대: ledger-sync.js) ----------
+  var bar = LedgerSync.periodBar($("periodBar"), { mode: "month", onChange: function () { render(); } });
+  function periodRange() { return bar.range(); }
+  function periodText() { return bar.text(); }
   function inPeriod(e) {
     var r = periodRange();
     return e.date >= r.from && e.date <= r.to;
@@ -848,12 +811,6 @@
     var b = state.business;
     $("bizLabel").textContent = b ? (b.name || "상호 미입력") + " · " + KIND[b.kind] + " · " + TAX[b.tax] : "사업자 정보를 입력해 주세요";
 
-    // 기간
-    $("periodLabel").textContent = periodText();
-    document.querySelectorAll("#periodMode button").forEach(function (x) {
-      x.classList.toggle("on", x.dataset.mode === period.mode);
-    });
-
     // 요약
     var list = state.entries.filter(inPeriod);
     var sales = 0, cost = 0, salesVat = 0, buyVat = 0, sCnt = 0, bCnt = 0;
@@ -871,10 +828,9 @@
     sales += j.rev; cost += j.exp;
     salesVat += j.salesVat; buyVat += j.buyVat;
     $("sumSales").textContent = won(sales);
-    $("sumSalesCnt").textContent = "매출 " + sCnt + "건" + (j.revCnt ? " · 분개장 " + j.revCnt + "건" : "");
+    $("sumSalesCnt").textContent = "공급가액 기준 · 일반분개장 수익 포함";
     $("sumCost").textContent = won(cost);
-    $("sumCostCnt").textContent = "매입 " + bCnt + "건" + (j.expCnt ? " · 분개장 " + j.expCnt + "건" : "") +
-      (j.cogs ? " · 매출원가 전표 " + num(j.cogs) + "원은 빼고 셈" : "");
+    $("sumCostCnt").textContent = j.cogs ? "매출원가 전표 " + num(j.cogs) + "원은 빼고 셈" : "공급가액 기준 · 일반분개장 비용 포함";
     $("sumProfit").textContent = won(sales - cost);
 
     var taxType = b ? b.tax : "general";
@@ -918,7 +874,7 @@
     } else {
       rows = list.filter(function (e) { return listTab === "all" || e.type === listTab; });
       $("creditSummary").style.display = "none";
-      $("listNote").textContent = periodText() + " 내역 " + rows.length + "건";
+      $("listNote").textContent = periodText() + " 내역";
     }
 
     rows.sort(function (a, b) { return byDateCode(b, a); }); // 최근 것이 위로
@@ -1037,7 +993,6 @@
       sup += e.supply; vat += e.vat; tot += e.total;
       if (e.pay === "credit" && !e.settled) open += e.total;
     });
-    $("lvCnt").textContent = rows.length + "건";
     $("lvSupply").textContent = won(sup);
     $("lvVat").textContent = won(vat);
     $("lvTotal").textContent = won(tot);
@@ -1073,14 +1028,14 @@
           '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
           "</tr>";
       }).join("");
-      $("lvFoot").innerHTML = '<tr><td colspan="6">합계 (' + rows.length + "건)</td>" +
+      $("lvFoot").innerHTML = '<tr><td colspan="6">합계</td>' +
         '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
         '<td colspan="4"></td></tr>';
     }
     var all = state.entries.filter(function (e) { return e.type === view && inPeriod(e); }).length;
     $("lvNote").textContent = rows.length === all
       ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 채번코드 순으로 보여요. 채번코드는 입력한 순서대로 달마다 001번부터 붙고, 지운 거래의 번호는 다시 쓰지 않아요."
-      : "검색 조건에 맞는 " + rows.length + "건을 보여요 (이 기간 전체 " + all + "건).";
+      : "검색 조건에 맞는 거래만 보여요.";
   }
 
   function exportListCsv() {
@@ -1234,17 +1189,6 @@
   document.querySelectorAll("#listTabs button").forEach(function (b) {
     b.addEventListener("click", function () { listTab = b.dataset.tab; render(); });
   });
-  document.querySelectorAll("#periodMode button").forEach(function (b) {
-    b.addEventListener("click", function () { period.mode = b.dataset.mode; render(); });
-  });
-  $("prevPeriod").addEventListener("click", function () { movePeriod(-1); });
-  $("nextPeriod").addEventListener("click", function () { movePeriod(1); });
-  $("thisPeriod").addEventListener("click", function () {
-    var d = new Date();
-    period.year = d.getFullYear(); period.month = d.getMonth() + 1; period.quarter = Math.floor(d.getMonth() / 3) + 1;
-    render();
-  });
-
   $("btnBiz").addEventListener("click", openBiz);
   document.querySelectorAll("#bKind button").forEach(function (x) {
     x.addEventListener("click", function () { bizDraft.kind = x.dataset.v; syncChoice(); });

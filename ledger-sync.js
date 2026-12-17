@@ -20,6 +20,8 @@
         - 다른 탭을 보다가 이 탭으로 돌아왔는데 그 사이 데이터가 바뀌었을 때
    5) 이 파일을 불러오면 화면 맨 위에 모든 화면을 오가는 공통 메뉴가 자동으로 붙어요.
       새 화면을 만들면 아래 PAGES 목록에 한 줄 추가하세요.
+   6) 기간을 고르는 화면은 LedgerSync.periodBar(…)를 써요. 월별·분기별·연간 버튼과
+      '기간 직접 입력' 줄이 모든 화면에서 똑같은 모양으로 나와요.
    ===================================================================== */
 (function () {
   "use strict";
@@ -118,6 +120,140 @@
   if (document.body) mountNav();
   else document.addEventListener("DOMContentLoaded", mountNav);
 
+  // ---------------------------------------------------------------
+  // 공통 기간 선택 막대 (모든 화면이 같은 모양으로 써요)
+  //   1줄: [월별|분기별|연간]  ◀ 2026년 12월 ▶  오늘로
+  //   2줄: 기간 직접 입력 [시작일] ~ [종료일]
+  //   - 2줄의 날짜 칸에는 지금 보고 있는 기간이 늘 표시돼요. 날짜를 바꾸면 '직접 입력' 기간이 돼요.
+  //   - 월별·분기별·연간 버튼을 누르면 다시 그 방식으로 돌아가요.
+  // 쓰는 법: var bar = LedgerSync.periodBar(넣을요소, { mode: "month", onChange: 다시그리기함수 });
+  //          bar.range() → { from: "YYYY-MM-DD", to: "YYYY-MM-DD" },  bar.text() → "2026년 12월"
+  // ---------------------------------------------------------------
+  var periodCss = false;
+  function addPeriodCss() {
+    if (periodCss) return; periodCss = true;
+    var css = document.createElement("style");
+    css.textContent =
+      ".lp{margin-bottom:16px}" +
+      ".lp-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}" +
+      ".lp-row+.lp-row{margin-top:8px}" +
+      ".lp button{font:inherit;border:1px solid #e4e7eb;background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;color:inherit}" +
+      ".lp button:hover{background:#eef2f6}.lp button:disabled{opacity:.35;cursor:default;background:#fff}" +
+      ".lp .lp-seg{display:inline-flex;border:1px solid #e4e7eb;border-radius:8px;overflow:hidden}" +
+      ".lp .lp-seg button{border:0;border-radius:0}.lp .lp-seg button.on{background:#1f2933;color:#fff}" +
+      ".lp .lp-label{font-size:22px;font-weight:700;min-width:170px;text-align:center}" +
+      ".lp .lp-today{padding:4px 10px;font-size:14px}" +
+      ".lp-custom{font-size:14px;color:#616e7c}" +
+      ".lp-custom input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #cbd2d9;border-radius:8px;background:#fff;color:#1f2933;width:auto}" +
+      ".lp-custom.on input{border-color:#1d64d8;background:#e8f0fd}" +
+      "@media print{.lp button,.lp .lp-seg,.lp-custom{display:none!important}}";
+    document.head.appendChild(css);
+  }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function lastDay(y, m) { return new Date(y, m, 0).getDate(); }
+  function isDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || ""); }
+  function dotDate(v) { return v.replace(/-/g, "."); }
+
+  // 기간 직접 입력 줄만 따로 (부가가치세 신고처럼 기간 버튼이 다른 화면용)
+  //   onPick(from, to)는 사용자가 날짜를 고쳤을 때 불려요. show(from, to, 직접입력중인가)로 칸 값을 맞춰요.
+  function rangeRow(el, onPick) {
+    addPeriodCss();
+    var row = document.createElement("div");
+    row.className = "lp-row lp-custom";
+    row.innerHTML = '<span>기간 직접 입력</span>' +
+      '<input type="date" class="lp-from" aria-label="시작일"> ~ <input type="date" class="lp-to" aria-label="종료일">';
+    el.appendChild(row);
+    var f = row.querySelector(".lp-from"), t = row.querySelector(".lp-to");
+    function pick() {
+      if (!isDate(f.value) || !isDate(t.value)) return;
+      var a = f.value, b = t.value;
+      if (a > b) { var x = a; a = b; b = x; f.value = a; t.value = b; }
+      onPick(a, b);
+    }
+    f.addEventListener("change", pick);
+    t.addEventListener("change", pick);
+    return {
+      show: function (from, to, on) {
+        if (document.activeElement !== f) f.value = from;
+        if (document.activeElement !== t) t.value = to;
+        row.classList.toggle("on", !!on);
+      }
+    };
+  }
+
+  function periodBar(el, opt) {
+    opt = opt || {};
+    addPeriodCss();
+    var d = new Date();
+    var st = { mode: opt.mode || "month", year: d.getFullYear(), month: d.getMonth() + 1, quarter: Math.floor(d.getMonth() / 3) + 1, from: "", to: "" };
+    el.classList.add("lp");
+    el.innerHTML = '<div class="lp-row">' +
+      '<div class="lp-seg"><button type="button" data-m="month">월별</button><button type="button" data-m="quarter">분기별</button><button type="button" data-m="year">연간</button></div>' +
+      '<button type="button" class="lp-prev" aria-label="이전 기간">◀</button><div class="lp-label"></div>' +
+      '<button type="button" class="lp-next" aria-label="다음 기간">▶</button><button type="button" class="lp-today">오늘로</button></div>';
+    var q = function (c) { return el.querySelector(c); };
+    var custom = rangeRow(el, function (a, b) { st.mode = "custom"; st.from = a; st.to = b; changed(); });
+
+    function range() {
+      if (st.mode === "custom") return { from: st.from, to: st.to };
+      var y = st.year, a, b;
+      if (st.mode === "month") { a = b = st.month; }
+      else if (st.mode === "quarter") { a = (st.quarter - 1) * 3 + 1; b = st.quarter * 3; }
+      else { a = 1; b = 12; }
+      return { from: y + "-" + p2(a) + "-01", to: y + "-" + p2(b) + "-" + p2(lastDay(y, b)) };
+    }
+    function text() {
+      if (st.mode === "custom") return dotDate(st.from) + " ~ " + dotDate(st.to);
+      if (st.mode === "month") return st.year + "년 " + st.month + "월";
+      if (st.mode === "quarter") return st.year + "년 " + st.quarter + "분기";
+      return st.year + "년 전체";
+    }
+    function paint() {
+      el.querySelectorAll(".lp-seg button").forEach(function (b) { b.classList.toggle("on", b.dataset.m === st.mode); });
+      q(".lp-label").textContent = text();
+      q(".lp-prev").disabled = q(".lp-next").disabled = st.mode === "custom";
+      var r = range();
+      custom.show(r.from, r.to, st.mode === "custom");
+    }
+    function changed() { paint(); if (opt.onChange) opt.onChange(); }
+    function move(step) {
+      if (st.mode === "month") {
+        st.month += step;
+        if (st.month < 1) { st.month = 12; st.year--; }
+        if (st.month > 12) { st.month = 1; st.year++; }
+      } else if (st.mode === "quarter") {
+        st.quarter += step;
+        if (st.quarter < 1) { st.quarter = 4; st.year--; }
+        if (st.quarter > 4) { st.quarter = 1; st.year++; }
+      } else if (st.mode === "year") st.year += step;
+      changed();
+    }
+    el.querySelectorAll(".lp-seg button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (st.mode === "custom") { // 직접 입력한 기간의 시작일을 기준으로 돌아가요
+          st.year = +st.from.slice(0, 4); st.month = +st.from.slice(5, 7); st.quarter = Math.ceil(st.month / 3);
+        }
+        st.mode = b.dataset.m; changed();
+      });
+    });
+    q(".lp-prev").addEventListener("click", function () { move(-1); });
+    q(".lp-next").addEventListener("click", function () { move(1); });
+    q(".lp-today").addEventListener("click", function () {
+      var n = new Date();
+      if (st.mode === "custom") st.mode = opt.mode || "month";
+      st.year = n.getFullYear(); st.month = n.getMonth() + 1; st.quarter = Math.floor(n.getMonth() / 3) + 1;
+      changed();
+    });
+    paint();
+    return {
+      range: range,
+      text: text,
+      mode: function () { return st.mode; },
+      // 예: bar.set({ mode: "month", year: 2026, month: 12 })  (onChange도 불러요)
+      set: function (o) { for (var k in o) st[k] = o[k]; if (o.month && !o.quarter) st.quarter = Math.ceil(st.month / 3); changed(); }
+    };
+  }
+
   window.LedgerSync = {
     PREFIX: PREFIX,
     KEYS: KEYS,
@@ -130,6 +266,10 @@
     // 매입매출장 거래 편집 화면 주소 (다른 화면에서 '매입매출장에서 수정' 링크에 써요)
     editUrl: function (entryId) { return "index.html#edit=" + encodeURIComponent(entryId); },
     // 작업지시서 수정 화면 주소
-    woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); }
+    woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
+    // 공통 기간 선택 막대 (월별·분기별·연간 + 기간 직접 입력)
+    periodBar: periodBar,
+    // 기간 직접 입력 줄만 (기간 버튼이 따로 있는 화면용)
+    rangeRow: rangeRow
   };
 })();

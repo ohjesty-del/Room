@@ -29,6 +29,7 @@
   .seg button.on { background: var(--text); color: #fff; }
   .range { color: var(--muted); font-size: 15px; margin-bottom: 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .range label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
+  .range label[hidden] { display: none; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
   .card { border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); }
   .card .t { font-size: 15px; color: var(--muted); }
@@ -77,6 +78,7 @@
     <button id="nextYear" aria-label="다음 연도">▶</button>
     <div class="seg" id="termSeg"></div>
   </div>
+  <div id="vatRange" style="margin-bottom:10px"></div>
   <div class="range">
     <span id="rangeText"></span>
     <label id="fullWrap"><input type="checkbox" id="fullTerm"> 예정신고를 하지 않았어요 (확정신고에 6개월 전체 합산)</label>
@@ -95,14 +97,14 @@
     <section class="panel">
       <h2>매출세액</h2>
       <div class="table-wrap"><table>
-        <thead><tr><th>구분</th><th class="num">건수</th><th class="num">공급가액</th><th class="num">세액</th></tr></thead>
+        <thead><tr><th>구분</th><th class="num">공급가액</th><th class="num">세액</th></tr></thead>
         <tbody id="outTable"></tbody>
       </table></div>
     </section>
     <section class="panel">
       <h2>매입세액</h2>
       <div class="table-wrap"><table>
-        <thead><tr><th>구분</th><th class="num">건수</th><th class="num">공급가액</th><th class="num">세액</th></tr></thead>
+        <thead><tr><th>구분</th><th class="num">공급가액</th><th class="num">세액</th></tr></thead>
         <tbody id="inTable"></tbody>
       </table></div>
     </section>
@@ -193,8 +195,12 @@
   })();
   var fullTermTouched = false;
 
-  function term() { return TERMS.filter(function (t) { return t.id === termId; })[0]; }
+  // 기간 직접 입력 (공통 모양: ledger-sync.js). 고르면 termId가 "custom"이 돼요.
+  var custom = { from: "", to: "" };
+  var customRow = LedgerSync.rangeRow($("vatRange"), function (a, b) { termId = "custom"; custom.from = a; custom.to = b; render(); });
+  function term() { return termId === "custom" ? { id: "custom", name: "직접 입력 기간" } : TERMS.filter(function (t) { return t.id === termId; })[0]; }
   function range() {
+    if (termId === "custom") return { from: custom.from, to: custom.to };
     var t = term();
     var from = (t.full && $("fullTerm").checked) ? t.full : t.from;
     return { from: year + "-" + from, to: year + "-" + t.to };
@@ -257,7 +263,7 @@
     return s;
   }
   function line(label, s, cls) {
-    return '<tr class="' + (cls || "") + '"><td>' + label + '</td><td class="num">' + s.cnt + '</td><td class="num">' +
+    return '<tr class="' + (cls || "") + '"><td>' + label + '</td><td class="num">' +
       (s.hasSupply ? num(s.supply) : "-") + '</td><td class="num">' + num(s.vat) + "</td></tr>";
   }
 
@@ -274,7 +280,11 @@
     }).join("");
     var t = term(), r = range();
     $("fullWrap").hidden = !t.full;
-    $("rangeText").textContent = "신고 대상 기간: " + r.from + " ~ " + r.to;
+    $("prevYear").disabled = $("nextYear").disabled = termId === "custom";
+    customRow.show(r.from, r.to.replace(/-31$/, function () { var y = +r.to.slice(0, 4), m = +r.to.slice(5, 7); return "-" + new Date(y, m, 0).getDate(); }), termId === "custom");
+    $("rangeText").textContent = termId === "custom"
+      ? "직접 입력한 기간: " + r.from + " ~ " + r.to + " (확인용이에요. 실제 신고는 위의 신고 기간으로 해요)"
+      : "신고 대상 기간: " + r.from + " ~ " + r.to;
 
     var tax = b ? b.tax : "general";
     var warn = "";
@@ -314,14 +324,14 @@
     // 요약
     var due = outTotal.vat - inTotal.vat;
     $("sumOut").textContent = won(outTotal.vat);
-    $("sumOutS").textContent = outTotal.cnt + "건";
+    $("sumOutS").textContent = "매입매출장 매출 + 일반분개장 부가세예수금";
     $("sumIn").textContent = won(inTotal.vat);
-    $("sumInS").textContent = inTotal.cnt + "건" + (no.vat ? " · 공제 안 되는 " + num(no.vat) + "원 제외" : "");
+    $("sumInS").textContent = no.vat ? "공제 안 되는 " + num(no.vat) + "원 제외" : "세금계산서·카드·현금영수증 매입분";
     $("dueT").textContent = due < 0 ? "환급받을 세액" : "납부할 세액";
     $("sumDue").textContent = won(Math.abs(due));
 
     // 취합 내역
-    $("detailTitle").textContent = "취합 내역 · " + year + "년 " + t.name + " (" + rows.length + "건)";
+    $("detailTitle").textContent = "취합 내역 · " + (termId === "custom" ? r.from + " ~ " + r.to : year + "년 " + t.name);
     $("detailRows").innerHTML = rows.length ? rows.map(function (x) {
       var ded = x.group === "i_no" ? '<span class="tag no">공제 불가</span>' : x.group.indexOf("exempt") > 0 ? '<span class="tag no">면세</span>' :
         '<span class="tag ' + x.side + '">' + (x.side === "out" ? "매출세액" : "매입세액") + "</span>";
@@ -332,8 +342,8 @@
   }
 
   // ---------- 이벤트 ----------
-  $("prevYear").addEventListener("click", function () { year--; render(); });
-  $("nextYear").addEventListener("click", function () { year++; render(); });
+  $("prevYear").addEventListener("click", function () { if (termId === "custom") return; year--; render(); });
+  $("nextYear").addEventListener("click", function () { if (termId === "custom") return; year++; render(); });
   $("termSeg").addEventListener("click", function (e) {
     var bt = e.target.closest("button[data-term]");
     if (bt) { termId = bt.dataset.term; render(); }

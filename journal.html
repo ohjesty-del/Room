@@ -160,6 +160,8 @@ tfoot td{font-weight:700;border-bottom:0}
 </header>
 
 <main class="wrap">
+  <!-- 기간 (공통 기간 막대: ledger-sync.js) — 분개장·계정별 원장·거래처원장·시산표에 함께 적용 -->
+  <div id="periodBar" hidden></div>
   <!-- 전표 입력 -->
   <section id="v-entry" aria-labelledby="h-entry">
     <div class="cols">
@@ -218,8 +220,6 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="row" style="gap:12px"><span class="muted" style="font-size:14px" id="jsum"></span><button type="button" class="btn sm" id="csv">엑셀용 CSV 내려받기</button></div>
       </div>
       <div class="filters panel pad">
-        <div class="f"><label for="j-from">시작일</label><input id="j-from" class="fld" type="date"></div>
-        <div class="f"><label for="j-to">종료일</label><input id="j-to" class="fld" type="date"></div>
         <div class="f"><label for="j-q">검색 (적요·거래처)</label><input id="j-q" class="fld" type="search" autocomplete="off"></div>
       </div>
       <div id="jlist" class="stack"></div>
@@ -249,8 +249,6 @@ tfoot td{font-weight:700;border-bottom:0}
       <h1 id="h-partner">거래처원장</h1>
       <div class="filters panel pad">
         <div class="f"><label for="p-acct">계정과목 (코드·이름·초성으로 검색)</label><input id="p-acct" class="fld acombo" data-scope="partner" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acctList" autocomplete="off" placeholder="예: 108, 외상, ㅇㅅ"></div>
-        <div class="f"><label for="p-from">시작일</label><input id="p-from" class="fld" type="date"></div>
-        <div class="f"><label for="p-to">종료일</label><input id="p-to" class="fld" type="date"></div>
       </div>
       <section class="panel" aria-labelledby="h-psum">
         <div class="ehead"><h2 id="h-psum">거래처별 잔액</h2><span class="muted" style="font-size:13px">거래처를 누르면 아래에 상세 원장이 나옵니다</span></div>
@@ -586,11 +584,13 @@ tfoot td{font-weight:700;border-bottom:0}
 
   // ---------- 탭 ----------
   var tab = 'entry';
+  var bar = LedgerSync.periodBar($('periodBar'), { mode: 'month', onChange: function(){ renderViews(); } });
   $('tabs').addEventListener('click', function(e){
     var b = e.target.closest('button[data-tab]'); if(!b) return;
     tab = b.dataset.tab;
     Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function(x){ x.setAttribute('aria-pressed', x===b ? 'true':'false'); });
     ['entry','journal','ledger','partner','trial','accts'].forEach(function(v){ $('v-'+v).hidden = v!==tab; });
+    $('periodBar').hidden = tab==='entry' || tab==='accts';
     renderViews();
   });
 
@@ -888,7 +888,7 @@ tfoot td{font-weight:700;border-bottom:0}
   var pendingDel = null;
   function sorted(){ return entries.slice().sort(function(a,b){ return a.date===b.date ? String(a.no).localeCompare(String(b.no)) : (a.date<b.date?-1:1); }); }
   function filteredJournal(){
-    var f=$('j-from').value, t=$('j-to').value, q=$('j-q').value.trim().toLowerCase();
+    var r=bar.range(), f=r.from, t=r.to, q=$('j-q').value.trim().toLowerCase();
     return sorted().filter(function(e){
       if (f && e.date<f) return false; if (t && e.date>t) return false;
       if (q && (String(e.memo||'')+' '+(e.lines||[]).map(function(l){ return linePartner(l, e); }).join(' ')+' '+String(e.partner||'')).toLowerCase().indexOf(q)<0) return false;
@@ -908,7 +908,7 @@ tfoot td{font-weight:700;border-bottom:0}
   function renderJournal(){
     var list = filteredJournal().reverse();
     var total = list.reduce(function(s,e){ return s+(+e.total||0); },0);
-    $('jsum').textContent = '전표 '+list.length+'건 · 차변 합계 '+fmt0(total)+'원';
+    $('jsum').textContent = bar.text()+' · 차변 합계 '+fmt0(total)+'원';
     if (!db && !entries.length){ $('jlist').innerHTML = '<div class="panel empty">저장소에 연결되면 저장된 전표가 여기에 나타납니다.</div>'; return; }
     if (!list.length){ $('jlist').innerHTML = '<div class="panel empty">'+(entries.length?'조건에 맞는 전표가 없습니다.':'아직 저장된 전표가 없습니다. 전표 입력 탭에서 첫 거래를 기록하세요.')+'</div>'; return; }
     $('jlist').innerHTML = list.map(function(e){
@@ -939,7 +939,7 @@ tfoot td{font-weight:700;border-bottom:0}
       col.doc(id).delete().then(function(){ discardFiles(fs); })
         .catch(function(){ showNotice('전표를 삭제하지 못했습니다. 잠시 후 다시 시도하세요.', 'err'); }); }
   });
-  ['j-from','j-to','j-q'].forEach(function(id){ $(id).addEventListener('input', renderJournal); });
+  $('j-q').addEventListener('input', renderJournal);
 
   $('csv').addEventListener('click', function(){
     var rows = [['전표번호','일자','적요','거래처','계정코드','계정과목','차변','대변']];
@@ -956,11 +956,13 @@ tfoot td{font-weight:700;border-bottom:0}
   var ledgerCode = '103';
   $('l-acct').value = BY[ledgerCode].label;
   function renderLedger(){
-    var code = ledgerCode, a = BY[code], bal = 0, sd = 0, sc = 0, out = [];
+    var code = ledgerCode, a = BY[code], bal = 0, sd = 0, sc = 0, out = [], r = bar.range();
     sorted().forEach(function(e){
       var ls = e.lines||[];
       ls.forEach(function(l){
         if (l.acct!==code) return;
+        if (e.date < r.from){ bal += a.drNormal ? (l.dr||0)-(l.cr||0) : (l.cr||0)-(l.dr||0); return; } // 기간 전 = 전기이월
+        if (e.date > r.to) return;
         var others = ls.filter(function(o){ return o.acct!==code && ((l.dr && o.cr) || (l.cr && o.dr)); }).map(function(o){ return BY[o.acct]?BY[o.acct].name:o.acct; });
         var opp = others.length>1 ? '제좌' : (others[0]||'');
         sd += l.dr||0; sc += l.cr||0;
@@ -968,7 +970,9 @@ tfoot td{font-weight:700;border-bottom:0}
         out.push('<tr><td class="mono">'+esc(e.date)+'</td><td class="mono muted">'+esc(e.no)+'</td><td>'+esc(e.memo)+'</td><td>'+esc(linePartner(l, e))+'</td><td>'+esc(opp)+'</td><td class="num drc">'+fmt(l.dr)+'</td><td class="num crc">'+fmt(l.cr)+'</td><td class="num">'+fmt0(bal)+'</td></tr>');
       });
     });
-    $('lrows').innerHTML = out.length ? out.join('') : '<tr><td colspan="8" class="empty">이 계정에 기록된 거래가 없습니다.</td></tr>';
+    var open = bal - (a.drNormal ? sd-sc : sc-sd);
+    if (open) out.unshift('<tr><td class="mono">'+esc(r.from)+'</td><td></td><td class="muted">전기이월 (기간 전 잔액)</td><td></td><td></td><td></td><td></td><td class="num">'+fmt0(open)+'</td></tr>');
+    $('lrows').innerHTML = out.length ? out.join('') : '<tr><td colspan="8" class="empty">이 기간에 이 계정의 거래가 없습니다.</td></tr>';
     $('lDr').textContent = fmt0(sd); $('lCr').textContent = fmt0(sc); $('lBal').textContent = fmt0(bal);
   }
 
@@ -989,7 +993,7 @@ tfoot td{font-weight:700;border-bottom:0}
   function renderPartner(){
     if (partnerPool().indexOf(BY[partnerCode]) < 0) partnerCode = '108';
     if (document.activeElement !== $('p-acct')) $('p-acct').value = BY[partnerCode].label;
-    var code = partnerCode, a = BY[code], from = $('p-from').value, to = $('p-to').value;
+    var code = partnerCode, a = BY[code], pr = bar.range(), from = pr.from, to = pr.to;
     var sign = function(l){ return a.drNormal ? (l.dr||0)-(l.cr||0) : (l.cr||0)-(l.dr||0); };
     var per = {}, rows = [];
     sorted().forEach(function(e){
@@ -1148,18 +1152,24 @@ tfoot td{font-weight:700;border-bottom:0}
   alist.addEventListener('click', function(e){ var li = e.target.closest('[data-i]'); if (li) comboPick(combo.items[+li.dataset.i], true); });
   window.addEventListener('resize', function(){ if (combo.input) comboPlace(); });
   window.addEventListener('scroll', function(){ if (combo.input) comboPlace(); }, true);
-  ['p-from','p-to'].forEach(function(id){ $(id).addEventListener('input', renderPartner); });
 
   // ---------- 시산표 ----------
   function renderTrial(){
-    var agg = {};
-    entries.forEach(function(e){ (e.lines||[]).forEach(function(l){ var g = agg[l.acct] || (agg[l.acct]={dr:0,cr:0}); g.dr += l.dr||0; g.cr += l.cr||0; }); });
+    // 기간 안의 거래 + 자산·부채·자본은 기간 전 금액도 이월해서 더한다 (수익·비용은 기간 안만)
+    var agg = {}, r = bar.range();
+    entries.forEach(function(e){
+      if (e.date > r.to) return;
+      (e.lines||[]).forEach(function(l){
+        if (e.date < r.from){ var t = BY[l.acct] ? BY[l.acct].type : ''; if (t!=='자산' && t!=='부채' && t!=='자본') return; }
+        var g = agg[l.acct] || (agg[l.acct]={dr:0,cr:0}); g.dr += l.dr||0; g.cr += l.cr||0;
+      });
+    });
     var tot = {자산:0,부채:0,자본:0,수익:0,비용:0}, td=0, tc=0;
     $('trows').innerHTML = ACCTS.filter(function(a){ return agg[a.code]; }).map(function(a){
       var g = agg[a.code], bal = a.drNormal ? g.dr-g.cr : g.cr-g.dr;
       tot[a.type] += (a.code==='338' ? -bal : bal); td += g.dr; tc += g.cr;
       return '<tr><td>'+a.code+' '+a.name+'</td><td class="muted">'+a.type+'</td><td class="num drc">'+fmt(g.dr)+'</td><td class="num crc">'+fmt(g.cr)+'</td><td class="num" style="font-weight:600">'+fmt0(bal)+'</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="empty">저장된 전표가 없습니다.</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="empty">이 기간에 해당하는 전표가 없습니다.</td></tr>';
     $('tDr').textContent = fmt0(td); $('tCr').textContent = fmt0(tc);
     $('tChk').textContent = td===tc ? '대차 일치' : '대차 불일치';
     var cards = [['자산',tot.자산],['부채',tot.부채],['자본',tot.자본],['수익',tot.수익],['비용',tot.비용],['당기순이익',tot.수익-tot.비용]];
