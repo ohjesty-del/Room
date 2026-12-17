@@ -149,7 +149,10 @@
     display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10;
   }
   .modal-bg.show { display: flex; }
-  .modal { background: #fff; border-radius: var(--radius); padding: 24px; width: 100%; max-width: 460px; }
+  .modal { background: #fff; border-radius: var(--radius); padding: 24px; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; }
+  .biz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .biz-grid .wide { grid-column: 1 / -1; }
+  .biz-grid label { font-size: 13px; }
   .modal h2 { margin: 0 0 6px; }
   .modal p { margin: 0 0 16px; color: var(--muted); }
   .modal .field { margin-bottom: 14px; }
@@ -455,6 +458,18 @@
         <button data-v="exempt">면세</button>
       </div>
       <div class="help">잘 모르시면 사업자등록증에 적힌 내용을 확인하세요. 법인은 보통 "일반과세"예요.</div>
+    </div>
+    <div class="field">
+      <label>신고서에 들어가는 정보 <span class="help" style="display:inline">(부가가치세 신고서·첨부서류에 자동으로 적혀요. 사업자등록증을 보고 넣으세요)</span></label>
+      <div class="biz-grid">
+        <div><label for="bRegNo">사업자등록번호</label><input type="text" id="bRegNo" placeholder="예: 123-45-67890"></div>
+        <div><label for="bCeo">성명 (대표자)</label><input type="text" id="bCeo" placeholder="예: 홍길동"></div>
+        <div class="wide"><label for="bAddr">사업장 주소</label><input type="text" id="bAddr" placeholder="예: 서울시 ○○구 ○○로 1"></div>
+        <div><label for="bPhone">전화번호</label><input type="text" id="bPhone" placeholder="예: 02-123-4567"></div>
+        <div><label for="bCode">업종코드</label><input type="text" id="bCode" placeholder="예: 513211" inputmode="numeric"></div>
+        <div><label for="bType">업태</label><input type="text" id="bType" placeholder="예: 도매"></div>
+        <div><label for="bItem">종목</label><input type="text" id="bItem" placeholder="예: 농산물"></div>
+      </div>
     </div>
     <div class="form-actions">
       <button class="primary" id="btnBizSave">저장하기</button>
@@ -1123,10 +1138,13 @@
 
   // ---------- 사업자 정보 창 ----------
   var bizDraft = { kind: "indiv", tax: "general" };
+  // 부가가치세 신고서·첨부서류용 사업자 정보 (입력칸 id, 저장 이름)
+  var BIZ_FIELDS = [["bRegNo", "regNo"], ["bCeo", "ceo"], ["bAddr", "addr"], ["bPhone", "phone"], ["bCode", "bizCode"], ["bType", "bizType"], ["bItem", "bizItem"]];
   function openBiz() {
     var b = state.business || { name: "", kind: "indiv", tax: "general" };
     bizDraft = { kind: b.kind, tax: b.tax };
     $("bName").value = b.name || "";
+    BIZ_FIELDS.forEach(function (f) { $(f[0]).value = b[f[1]] || ""; });
     syncChoice();
     $("bizModal").classList.add("show");
     setTimeout(function () { $("bName").focus(); }, 50);
@@ -1137,6 +1155,7 @@
   }
   function saveBiz() {
     state.business = { name: $("bName").value.trim(), kind: bizDraft.kind, tax: bizDraft.tax };
+    BIZ_FIELDS.forEach(function (f) { state.business[f[1]] = $(f[0]).value.trim(); });
     save();
     $("bizModal").classList.remove("show");
     if (!editingId) fillAutoVat(); // 과세 유형이 바뀌었을 수 있으니 부가세를 다시 채움
