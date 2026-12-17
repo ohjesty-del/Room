@@ -179,6 +179,7 @@
     <div class="biz" id="bizLabel"></div>
   </div>
   <div class="tools">
+    <a href="journal.html"><button>📘 복식부기 분개장</button></a>
     <button id="btnBiz">⚙️ 사업자 정보</button>
   </div>
 </header>
@@ -298,6 +299,7 @@
       <input type="file" id="restoreFile" accept=".json" style="display:none">
     </div>
     <p class="note">
+      매출·매입을 입력하면 <b>복식부기 분개장</b>에 전표가 자동으로 만들어져요 (위쪽 📘 버튼).<br>
       입력한 내용은 지금 쓰고 계신 이 컴퓨터의 브라우저에만 저장되고 인터넷으로 보내지지 않아요.
       브라우저 기록을 지우거나 다른 컴퓨터로 옮길 때를 대비해 가끔 <b>백업 파일</b>을 받아 두세요.<br>
       이 프로그램은 기록과 정리를 돕는 도구예요. 실제 세금 신고 금액은 세무사나 홈택스에서 꼭 확인하세요.
@@ -509,6 +511,7 @@
       if (i >= 0) {
         // 외상이 아니면 '완료' 상태는 의미가 없으므로, 외상일 때만 이전 상태를 유지
         entry.settled = entry.pay === "credit" ? state.entries[i].settled : false;
+        entry.settledDate = entry.settled ? state.entries[i].settledDate : null;
         state.entries[i] = entry;
       }
       toast("수정했어요");
@@ -555,6 +558,8 @@
     var e = state.entries.find(function (x) { return x.id === id; });
     if (!e) return;
     e.settled = !e.settled;
+    // 분개장에 '대금 받음/지급' 전표를 만들 때 쓰는 날짜
+    e.settledDate = e.settled ? todayStr() : null;
     save();
     render();
     toast(e.settled ? (e.type === "sale" ? "받음으로 표시했어요" : "지급함으로 표시했어요") : "다시 외상으로 돌렸어요");
