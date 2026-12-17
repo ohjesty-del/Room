@@ -63,8 +63,10 @@
   .mtag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; }
   .mtag.raw { background: var(--red-soft); color: var(--red); }
   .mtag.sub { background: var(--orange-soft); color: var(--orange); }
+  .mtag.prod { background: var(--blue-soft); color: var(--blue); }
+  .mtag.wip { background: var(--green-soft); color: var(--green); }
   .doc { border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-  .doc-head { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .doc-head { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
   .doc-head div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
   .doc-head .t { font-size: 13px; color: var(--muted); }
   .doc-head .v { font-weight: 700; }
@@ -141,14 +143,15 @@
       <div class="chips" id="woChips"></div>
       <div class="table-wrap"><table id="woTable">
         <thead><tr>
-          <th>채번코드</th><th>지시일</th><th>제품명</th><th class="num">생산량</th>
+          <th>채번코드</th><th>지시일</th><th>제품구분</th><th>제품명</th><th class="num">생산량</th>
           <th class="num">줄</th><th>자재 구분</th><th>자재명</th><th class="num">투입량</th><th>비고</th>
         </tr></thead>
         <tbody id="woRows"></tbody>
       </table></div>
       <p class="note">
         한 줄이 자재(원재료·부재료) 한 개예요. 작업지시서 하나에 제품은 하나이고, 그 제품을 만드는 자재가 여러 줄로 나와요.
-        같은 작업지시서의 줄에는 <b>채번코드·지시일·제품명·생산량이 똑같이</b> 표시돼요.<br>
+        같은 작업지시서의 줄에는 <b>채번코드·지시일·제품구분·제품명·생산량이 똑같이</b> 표시돼요.<br>
+        <b>제품구분</b>은 완성된 <b>제품</b>과, 아직 공정 중인 <b>재공품</b>을 나눠요.<br>
         채번코드는 <b>작업-연도-월-순번</b>이에요. 지시일의 연·월 기준으로 달마다 001번부터 매겨요.
       </p>
     </section>
@@ -288,7 +291,7 @@
   // ---------- 작업지시서 (확인용 샘플 — 저장하지 않는 예시값) ----------
   // 작업지시서 1건 = 제품 1개 + 생산량 + 자재(원재료·부재료) 여러 줄
   var WO_SAMPLE = [
-    { code: "작업-2026-12-001", date: "2026-12-02", product: "딸기잼 500g", qty: 1000, unit: "개", lines: [
+    { code: "작업-2026-12-001", date: "2026-12-02", pkind: "prod", product: "딸기잼 500g", qty: 1000, unit: "개", lines: [
       { kind: "raw", name: "딸기",          qty: 300,  unit: "kg", note: "" },
       { kind: "raw", name: "설탕",          qty: 200,  unit: "kg", note: "" },
       { kind: "raw", name: "레몬즙",        qty: 5,    unit: "L",  note: "" },
@@ -296,26 +299,33 @@
       { kind: "sub", name: "병뚜껑",        qty: 1000, unit: "개", note: "" },
       { kind: "sub", name: "라벨 스티커",   qty: 1000, unit: "장", note: "" }
     ] },
-    { code: "작업-2026-12-002", date: "2026-12-05", product: "원목 스툴", qty: 50, unit: "개", lines: [
+    { code: "작업-2026-12-002", date: "2026-12-05", pkind: "prod", product: "원목 스툴", qty: 50, unit: "개", lines: [
       { kind: "raw", name: "원목 판재(참나무)", qty: 100, unit: "장", note: "" },
       { kind: "sub", name: "목재용 나사",       qty: 800, unit: "개", note: "" },
       { kind: "sub", name: "목재 도료",         qty: 10,  unit: "L",  note: "2회 칠" },
       { kind: "sub", name: "포장 박스",         qty: 50,  unit: "개", note: "" }
     ] },
-    { code: "작업-2026-12-003", date: "2026-12-09", product: "딸기잼 500g", qty: 500, unit: "개", lines: [
+    { code: "작업-2026-12-003", date: "2026-12-09", pkind: "prod", product: "딸기잼 500g", qty: 500, unit: "개", lines: [
       { kind: "raw", name: "딸기",          qty: 150,  unit: "kg", note: "" },
       { kind: "raw", name: "설탕",          qty: 100,  unit: "kg", note: "" },
       { kind: "raw", name: "레몬즙",        qty: 2.5,  unit: "L",  note: "" },
       { kind: "sub", name: "유리병 500g",   qty: 500,  unit: "개", note: "" },
       { kind: "sub", name: "병뚜껑",        qty: 500,  unit: "개", note: "" },
       { kind: "sub", name: "라벨 스티커",   qty: 500,  unit: "장", note: "추가 생산분" }
+    ] },
+    { code: "작업-2026-12-004", date: "2026-12-11", pkind: "wip", product: "딸기 퓨레", qty: 200, unit: "kg", lines: [
+      { kind: "raw", name: "딸기",          qty: 220,  unit: "kg", note: "세척·분쇄" },
+      { kind: "raw", name: "설탕",          qty: 20,   unit: "kg", note: "" },
+      { kind: "sub", name: "보관 용기 10kg", qty: 20,  unit: "개", note: "다음 공정까지 보관" }
     ] }
   ];
+  var PKIND = { prod: "제품", wip: "재공품" };
   var MKIND = { raw: "원재료", sub: "부재료" };
   function qtyText(n, unit) { return Number(n).toLocaleString("ko-KR") + " " + unit; }
 
   function renderWorkOrders() {
-    var lineCnt = 0, raw = 0, sub = 0;
+    var lineCnt = 0, raw = 0, sub = 0, prodN = 0, wipN = 0;
+    WO_SAMPLE.forEach(function (w) { if (w.pkind === "wip") wipN++; else prodN++; });
     var html = "";
     WO_SAMPLE.forEach(function (w, gi) {
       w.lines.forEach(function (l, li) {
@@ -324,6 +334,7 @@
         html += '<tr class="g' + (gi % 2) + (li === 0 ? " first" : "") + '">' +
           '<td class="code">' + esc(w.code) + "</td>" +
           "<td>" + esc(w.date) + "</td>" +
+          '<td><span class="mtag ' + w.pkind + '">' + PKIND[w.pkind] + "</span></td>" +
           '<td class="prod">' + esc(w.product) + "</td>" +
           '<td class="num prod">' + qtyText(w.qty, w.unit) + "</td>" +
           '<td class="num">' + (li + 1) + "</td>" +
@@ -335,7 +346,7 @@
     });
     $("woRows").innerHTML = html;
     $("woChips").innerHTML =
-      '<span class="chip">작업지시서 <b>' + WO_SAMPLE.length + "건</b></span>" +
+      '<span class="chip">작업지시서 <b>' + WO_SAMPLE.length + "건</b> (제품 " + prodN + " · 재공품 " + wipN + ")</span>" +
       '<span class="chip">자재 <b>' + lineCnt + "줄</b></span>" +
       '<span class="chip">원재료 <b>' + raw + "줄</b></span>" +
       '<span class="chip">부재료 <b>' + sub + "줄</b></span>";
@@ -345,6 +356,7 @@
       '<div class="doc-head">' +
         '<div><div class="t">채번코드</div><div class="v">' + esc(w.code) + "</div></div>" +
         '<div><div class="t">지시일</div><div class="v">' + esc(w.date) + "</div></div>" +
+        '<div><div class="t">제품구분</div><div class="v"><span class="mtag ' + w.pkind + '">' + PKIND[w.pkind] + "</span></div></div>" +
         '<div><div class="t">제품명</div><div class="v">' + esc(w.product) + "</div></div>" +
         '<div><div class="t">생산량</div><div class="v">' + qtyText(w.qty, w.unit) + "</div></div>" +
       "</div>" +
