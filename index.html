@@ -135,6 +135,7 @@
   .amt-sale { color: var(--blue); font-weight: 600; }
   .amt-buy { color: var(--red); font-weight: 600; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .sub-item { font-size: 13px; color: var(--muted); }
   .memo { color: var(--muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 
   .tools { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -268,6 +269,20 @@
         <select id="fCategory"></select>
       </div>
       <div>
+        <label for="fItem">품목명 (재고수불용)</label>
+        <input type="text" id="fItem" placeholder="예: 딸기" list="itemList">
+        <datalist id="itemList"></datalist>
+      </div>
+      <div>
+        <label for="fQty">수량</label>
+        <input type="text" id="fQty" inputmode="decimal" placeholder="예: 300">
+      </div>
+      <div>
+        <label for="fUnit">단위</label>
+        <input type="text" id="fUnit" placeholder="예: kg" list="unitList">
+        <datalist id="unitList"><option value="개"><option value="kg"><option value="g"><option value="L"><option value="mL"><option value="장"><option value="세트"><option value="박스"><option value="m"></datalist>
+      </div>
+      <div>
         <label for="fEvidence">증빙</label>
         <select id="fEvidence">
           <option value="tax">세금계산서</option>
@@ -393,7 +408,7 @@
       <table id="lvTable">
         <thead>
           <tr>
-            <th>채번코드</th><th>날짜</th><th>거래처</th><th>분류</th>
+            <th>채번코드</th><th>날짜</th><th>거래처</th><th>분류</th><th>품목명</th><th class="num">수량</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
             <th>증빙</th><th>결제</th><th>메모</th><th class="lv-act"></th>
           </tr>
@@ -584,6 +599,16 @@
   function $(id) { return document.getElementById(id); }
   function won(n) { return Math.round(n).toLocaleString("ko-KR") + "원"; }
   function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
+  // 수량: 소수 허용, 비었거나 0이면 0
+  function parseQty(s) {
+    var n = parseFloat(String(s == null ? "" : s).replace(/,/g, ""));
+    return isNaN(n) || n < 0 ? 0 : n;
+  }
+  function fmtQty(n) { return Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 3 }); }
+  function itemText(e) {
+    if (!e.item && !e.qty) return "";
+    return (e.item || "") + (e.qty ? (e.item ? " · " : "") + fmtQty(e.qty) + (e.unit ? " " + e.unit : "") : "");
+  }
   function parseAmount(s) {
     var n = parseInt(String(s).replace(/[^0-9]/g, ""), 10);
     return isNaN(n) ? 0 : n;
@@ -703,6 +728,9 @@
   function resetForm() {
     editingId = null;
     $("fPartner").value = "";
+    $("fItem").value = "";
+    $("fQty").value = "";
+    $("fUnit").value = "";
     $("fSupply").value = "";
     $("fVat").value = "";
     $("fMemo").value = "";
@@ -728,6 +756,10 @@
       date: date,
       partner: $("fPartner").value.trim(),
       category: $("fCategory").value,
+      // 재고수불리스트에서 쓰는 품목명·수량·단위 (비워도 저장돼요)
+      item: $("fItem").value.trim(),
+      qty: parseQty($("fQty").value),
+      unit: $("fUnit").value.trim(),
       total: supply + vat,
       supply: supply,
       vat: vat,
@@ -770,6 +802,9 @@
     $("fDate").value = e.date;
     $("fPartner").value = e.partner;
     $("fCategory").value = e.category;
+    $("fItem").value = e.item || "";
+    $("fQty").value = e.qty ? fmtQty(e.qty) : "";
+    $("fUnit").value = e.unit || "";
     // 저장된 공급가액·부가세를 그대로 보여준다 (다시 계산하지 않음)
     $("fSupply").value = num(e.supply);
     $("fVat").value = num(e.vat);
@@ -911,7 +946,8 @@
           '<td><span class="tag ' + cls + '">' + (e.type === "sale" ? "매출" : "매입") + "</span></td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
           "<td>" + escapeHtml(e.category) +
-            (isLegacyCategory(e.type, e.category) ? ' <span class="tag" title="예전 버전에서 입력한 분류예요. 그대로 계산돼요.">예전 분류</span>' : "") + "</td>" +
+            (isLegacyCategory(e.type, e.category) ? ' <span class="tag" title="예전 버전에서 입력한 분류예요. 그대로 계산돼요.">예전 분류</span>' : "") +
+            (itemText(e) ? '<div class="sub-item">' + escapeHtml(itemText(e)) + "</div>" : "") + "</td>" +
           '<td class="num">' + num(e.supply) + "</td>" +
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
@@ -926,6 +962,13 @@
     }
 
     renderListView();
+
+    // 품목명 자동완성
+    var items = {};
+    state.entries.forEach(function (e) { if (e.item) items[e.item] = 1; });
+    $("itemList").innerHTML = Object.keys(items).sort().map(function (p) {
+      return '<option value="' + escapeHtml(p) + '">';
+    }).join("");
 
     // 거래처 자동완성
     var partners = {};
@@ -1003,7 +1046,7 @@
 
     var cls = isSale ? "sale" : "buy";
     if (!rows.length) {
-      $("lvRows").innerHTML = '<tr><td colspan="11" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
+      $("lvRows").innerHTML = '<tr><td colspan="13" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
       $("lvFoot").innerHTML = "";
     } else {
       $("lvRows").innerHTML = rows.map(function (e, i) {
@@ -1019,6 +1062,8 @@
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
           "<td>" + escapeHtml(e.category) +
             (isLegacyCategory(e.type, e.category) ? ' <span class="tag">예전 분류</span>' : "") + "</td>" +
+          "<td>" + escapeHtml(e.item || "") + "</td>" +
+          '<td class="num">' + (e.qty ? escapeHtml(fmtQty(e.qty) + (e.unit ? " " + e.unit : "")) : "") + "</td>" +
           '<td class="num">' + num(e.supply) + "</td>" +
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
@@ -1028,7 +1073,7 @@
           '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
           "</tr>";
       }).join("");
-      $("lvFoot").innerHTML = '<tr><td colspan="4">합계 (' + rows.length + "건)</td>" +
+      $("lvFoot").innerHTML = '<tr><td colspan="6">합계 (' + rows.length + "건)</td>" +
         '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
         '<td colspan="4"></td></tr>';
     }
@@ -1042,17 +1087,17 @@
     var rows = listViewRows();
     if (!rows.length) { toast("내보낼 거래가 없어요"); return; }
     var isSale = view === "sale";
-    var head = ["채번코드", "날짜", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "날짜", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     var sup = 0, vat = 0, tot = 0;
     rows.forEach(function (e) {
       sup += e.supply; vat += e.vat; tot += e.total;
       lines.push([
-        e.code, e.date, e.partner, e.category, e.supply, e.vat, e.total,
+        e.code, e.date, e.partner, e.category, e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total,
         EVIDENCE[e.evidence], PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });
-    lines.push(["", "합계", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
+    lines.push(["", "합계", "", "", "", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
     var name = (isSale ? "매출리스트_" : "매입리스트_") + periodText().replace(/\s/g, "");
     download(name + ".csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
     toast("엑셀 파일을 받았어요");
@@ -1101,12 +1146,12 @@
   function exportCsv() {
     var rows = state.entries.filter(inPeriod).sort(byDateCode);
     if (!rows.length) { toast("이 기간에는 내보낼 거래가 없어요"); return; }
-    var head = ["채번코드", "날짜", "구분", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "날짜", "구분", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     rows.forEach(function (e) {
       lines.push([
         e.code, e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
-        e.supply, e.vat, e.total, EVIDENCE[e.evidence], PAY[e.pay],
+        e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, EVIDENCE[e.evidence], PAY[e.pay],
         e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });

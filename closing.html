@@ -695,10 +695,12 @@
   resetWoForm();
 
   // ---------- 탭 (주소 끝 #closing / #cost / #cost-wo 로도 열 수 있어요) ----------
-  var tab = "closing", sub = "sum";
+  var tab = "closing", sub = "sum", pendingWoEdit = null;
   function readHash() {
     var h = location.hash;
-    if (h === "#cost-wo") { tab = "cost"; sub = "wo"; }
+    // 다른 화면에서 'closing.html#cost-wo=작업지시서ID'로 오면 그 작업지시서를 수정 화면으로 연다
+    if (h.indexOf("#cost-wo=") === 0) { tab = "cost"; sub = "wo"; pendingWoEdit = decodeURIComponent(h.slice(9)); }
+    else if (h === "#cost-wo") { tab = "cost"; sub = "wo"; }
     else if (h === "#cost") { tab = "cost"; sub = "sum"; }
     else tab = "closing";
   }
@@ -721,7 +723,13 @@
     var bt = e.target.closest("button[data-sub]");
     if (bt) setTab("cost", bt.dataset.sub);
   });
-  window.addEventListener("hashchange", function () { readHash(); setTab(tab); });
+  function openPendingWo() {
+    if (!pendingWoEdit) return;
+    var id = pendingWoEdit; pendingWoEdit = null;
+    if (wo.orders.some(function (x) { return x.id === id; })) editWo(id);
+    else woMsg("그 작업지시서를 찾지 못했어요. 이미 지워졌을 수 있어요.", true);
+  }
+  window.addEventListener("hashchange", function () { readHash(); setTab(tab); openPendingWo(); });
   readHash();
   setTab(tab);
 
@@ -738,6 +746,7 @@
   LedgerSync.onChange(function () { reload(); render(); });
   reload();
   render();
+  openPendingWo();
 })();
 </script>
 </body>

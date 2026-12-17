@@ -128,6 +128,8 @@
     // 이 화면이 직접 저장한 뒤 부르면, 자기 변경을 "바뀜"으로 다시 알리지 않아요
     markSeen: function () { last = snapshot(); },
     // 매입매출장 거래 편집 화면 주소 (다른 화면에서 '매입매출장에서 수정' 링크에 써요)
-    editUrl: function (entryId) { return "index.html#edit=" + encodeURIComponent(entryId); }
+    editUrl: function (entryId) { return "index.html#edit=" + encodeURIComponent(entryId); },
+    // 작업지시서 수정 화면 주소
+    woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); }
   };
 })();

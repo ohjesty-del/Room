@@ -8,7 +8,7 @@
   :root {
     --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
     --blue: #1d64d8; --blue-soft: #e8f0fd; --red: #d64545; --red-soft: #fdecec;
-    --orange: #c46a00; --orange-soft: #fff3e0; --radius: 12px;
+    --green: #1f8a4c; --green-soft: #e6f6ec; --orange: #c46a00; --orange-soft: #fff3e0; --radius: 12px;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -16,11 +16,13 @@
   header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
   header h1 { font-size: 20px; margin: 0; }
   header .biz { color: var(--muted); font-size: 15px; }
-  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
   button, input, select { font: inherit; }
   button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
   button:hover { background: #eef2f6; }
   button.small { padding: 4px 10px; font-size: 14px; }
+  input, select { padding: 8px 10px; border: 1px solid #cbd2d9; border-radius: 8px; background: #fff; width: 100%; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 20px; }
   .panel h2 { font-size: 18px; margin: 0 0 14px; }
   .period { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -28,8 +30,9 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; }
   .seg button.on { background: var(--text); color: #fff; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.on { background: var(--text); color: #fff; border-color: var(--text); }
+  .filters { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 12px; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
   .card { border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); background: var(--card); }
   .card .t { font-size: 15px; color: var(--muted); }
@@ -37,24 +40,34 @@
   .card .s { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .card.in { background: var(--red-soft); border-color: #f6caca; } .card.in .v { color: var(--red); }
   .card.out { background: var(--blue-soft); border-color: #c9dbfa; } .card.out .v { color: var(--blue); }
-  .card.alt { background: var(--orange-soft); border-color: #f5d9b0; } .card.alt .v { color: var(--orange); }
+  .card.item { background: var(--green-soft); border-color: #c3e8d1; } .card.item .v { color: var(--green); }
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-  th { color: var(--muted); font-weight: 600; font-size: 14px; background: #fafbfc; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; background: #fafbfc; }
   td.num, th.num { text-align: right; }
-  td.code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: var(--muted); }
-  tfoot td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
-  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; }
-  .tag.in { background: var(--red-soft); color: var(--red); }
-  .tag.out { background: var(--blue-soft); color: var(--blue); }
-  .tag.alt { background: var(--orange-soft); color: var(--orange); }
+  td.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); }
+  td.zero { color: #b8c0c8; }
+  td.in { color: var(--red); font-weight: 600; }
+  td.out { color: var(--blue); font-weight: 600; }
+  tfoot td, tr.total td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
+  th.grp-in { background: var(--red-soft); color: var(--red); text-align: center; }
+  th.grp-out { background: var(--blue-soft); color: var(--blue); text-align: center; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .tag.buy { background: var(--red-soft); color: var(--red); }
+  .tag.prodin { background: #fde7f0; color: #b1306b; }
+  .tag.altin { background: var(--orange-soft); color: var(--orange); }
+  .tag.prodout { background: #f1e9fd; color: #6b3fb8; }
+  .tag.sale { background: var(--blue-soft); color: var(--blue); }
+  .tag.altout { background: var(--orange-soft); color: var(--orange); }
+  .tag.src { background: #eef2f6; color: var(--muted); font-weight: 500; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
   .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
-  .todo { background: #fffbea; border: 1px dashed #e9c46a; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #7a5b00; }
-  a.edit { color: var(--blue); font-size: 14px; }
-  @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } }
-  @media print { .period button, .period .seg, .tabs, a.edit { display: none !important; } body { background: #fff; } }
+  .warn { background: var(--orange-soft); border: 1px solid #f5d9b0; border-radius: 8px; padding: 8px 12px; font-size: 14px; margin-bottom: 12px; }
+  .rule td { white-space: normal; }
+  a.edit { color: var(--blue); font-size: 13px; }
+  @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } }
+  @media print { .period button, .period .seg, .tabs, .filters, a.edit { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
@@ -78,40 +91,78 @@
   </div>
 
   <div class="cards">
-    <div class="card in"><div class="t">정상입고 (매입)</div><div class="v" id="sumIn">0원</div><div class="s" id="sumInCnt"></div></div>
-    <div class="card out"><div class="t">정상출고 (매출)</div><div class="v" id="sumOut">0원</div><div class="s" id="sumOutCnt"></div></div>
-    <div class="card alt"><div class="t">대체출고</div><div class="v" id="sumAlt">0원</div><div class="s">입력 기능 준비 중</div></div>
+    <div class="card in"><div class="t">정상입고</div><div class="v" id="sumIn">0건</div><div class="s" id="sumInS"></div></div>
+    <div class="card out"><div class="t">정상출고</div><div class="v" id="sumOut">0건</div><div class="s" id="sumOutS"></div></div>
+    <div class="card item"><div class="t">움직인 품목</div><div class="v" id="sumItems">0개</div><div class="s">품목구분·품목명·단위가 같으면 한 품목</div></div>
   </div>
 
   <section class="panel">
     <h2 id="listTitle">수불 내역</h2>
-    <div class="tabs" id="itemTabs"></div>
+    <div class="tabs" id="groupTabs"></div>
+    <div class="filters">
+      <div>
+        <label for="typeSel">수불구분</label>
+        <select id="typeSel"></select>
+      </div>
+      <div>
+        <label for="search">품목명·번호·거래처 검색</label>
+        <input type="text" id="search" placeholder="예: 딸기">
+      </div>
+    </div>
+    <div class="warn" id="noQtyWarn" hidden></div>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>일자</th><th>채번코드</th><th>수불구분</th><th>품목구분</th><th>거래처</th>
-            <th class="num">입고 금액</th><th class="num">출고 금액</th><th>메모</th><th></th>
+            <th>일자</th><th>근거 번호</th><th>출처</th><th>수불구분</th><th>품목구분</th><th>품목명</th>
+            <th class="num">입고수량</th><th class="num">출고수량</th><th>단위</th><th class="num">금액(공급가액)</th><th>거래처·비고</th><th></th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
-        <tfoot id="foot"></tfoot>
       </table>
     </div>
-    <p class="note" id="listNote"></p>
     <p class="note">
-      이 화면은 <b>매입매출장</b>의 재고 거래를 읽어서 보여줘요. 고치려면 줄 오른쪽 "수정"을 누르세요 (매입매출장 수정 화면이 열려요).<br>
-      입고 금액은 매입 공급가액, 출고 금액은 매출 공급가액(판매가)이에요.
+      한 줄이 입고 또는 출고 한 건이에요. 고치려면 줄 오른쪽 "수정"을 누르세요. 원본 화면(매입매출장·작업지시서)의 수정 화면이 열리고, 고친 내용은 이 화면에 바로 반영돼요.
     </p>
   </section>
 
   <section class="panel">
-    <h2>앞으로 보완할 내용</h2>
-    <div class="todo">
-      · 품목명·수량·단가 입력과 품목별 재고 잔량·잔액<br>
-      · 대체출고(판매 외 출고: 자가사용, 견본, 원재료 → 제품 투입 등) 입력<br>
-      · 출고 원가(매출원가) 계산 방식 선택
+    <h2 id="sumTitle">품목별 수불 집계</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th rowspan="2">품목구분</th><th rowspan="2">품목명</th><th rowspan="2">단위</th>
+            <th colspan="4" class="grp-in">정상입고</th><th colspan="4" class="grp-out">정상출고</th>
+            <th rowspan="2" class="num">기간 증감<br>(입고−출고)</th>
+          </tr>
+          <tr>
+            <th class="num">구매</th><th class="num">생산</th><th class="num">대체</th><th class="num">입고 계</th>
+            <th class="num">생산</th><th class="num">판매</th><th class="num">대체</th><th class="num">출고 계</th>
+          </tr>
+        </thead>
+        <tbody id="sumRows"></tbody>
+      </table>
     </div>
+    <p class="note">수량이 있는 거래만 더해요. 기초·기말 재고(이월 재고)는 앞으로 보완할 예정이에요.</p>
+  </section>
+
+  <section class="panel">
+    <h2>재고수불 작성 기준</h2>
+    <div class="table-wrap">
+      <table class="rule">
+        <thead><tr><th>구분</th><th>수불구분</th><th>품목구분</th><th>가져오는 곳</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3"><b>정상입고</b></td><td><span class="tag buy">구매입고</span></td><td>상품, 원재료, 부재료</td><td>매입매출장 매입</td></tr>
+          <tr><td><span class="tag prodin">생산입고</span></td><td>제품, 반제품</td><td>작업지시서 생산량</td></tr>
+          <tr><td><span class="tag altin">대체입고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
+          <tr><td rowspan="3"><b>정상출고</b></td><td><span class="tag prodout">생산출고</span></td><td>원재료, 부재료, 반제품</td><td>작업지시서 투입 자재</td></tr>
+          <tr><td><span class="tag sale">판매출고</span></td><td>상품, 제품, 반제품</td><td>매입매출장 매출</td></tr>
+          <tr><td><span class="tag altout">대체출고</span></td><td>원재료, 부재료, 상품, 제품, 반제품</td><td>대체 입출고 페이지 (준비 예정)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">판매도 되고 생산에 다시 투입도 되는 중간 제품은 회계 용어로 <b>반제품</b>이에요. 작업지시서에서 "재공품"으로 고른 것도 지금은 반제품 줄에 함께 더해요.</p>
   </section>
 </main>
 
@@ -124,28 +175,45 @@
   var KIND = { corp: "법인사업자", indiv: "개인사업자" };
   var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
 
-  // 매입매출장 분류 → 품목구분 (재고 거래만)
-  var ITEM_OF = {
-    sale: { "상품매출": "상품", "제품매출": "제품", "반제품매출": "반제품" },
-    buy: { "상품": "상품", "원재료": "원재료", "부재료": "부재료", "상품·원재료 구입": "상품·원재료(예전 분류)" }
-  };
-  var ITEMS = ["상품", "제품", "반제품", "원재료", "부재료"];
+  // ---------- 작성 기준 ----------
+  var SEMI = "반제품"; // 판매도 되고 생산에 다시 투입도 되는 중간 제품 = 반제품
+  var GROUPS = ["상품", "원재료", "부재료", "제품", SEMI];
+  // 수불구분: 정상입고(구매·생산·대체) / 정상출고(생산·판매·대체)
+  var TYPES = [
+    { id: "buy",     name: "구매입고", dir: "in" },
+    { id: "prodin",  name: "생산입고", dir: "in" },
+    { id: "altin",   name: "대체입고", dir: "in" },
+    { id: "prodout", name: "생산출고", dir: "out" },
+    { id: "sale",    name: "판매출고", dir: "out" },
+    { id: "altout",  name: "대체출고", dir: "out" }
+  ];
+  var TYPE_BY = {};
+  TYPES.forEach(function (x) { TYPE_BY[x.id] = x; });
+  // 매입매출장 분류 → 품목구분
+  var BUY_GROUP = { "상품": "상품", "원재료": "원재료", "부재료": "부재료", "상품·원재료 구입": "상품·원재료(예전 분류)" };
+  var SALE_GROUP = { "상품매출": "상품", "제품매출": "제품", "반제품매출": SEMI };
+  // 작업지시서 제품구분·자재구분 → 품목구분
+  var WO_PRODUCT_GROUP = { prod: "제품", semi: SEMI, wip: SEMI };
+  var WO_LINE_GROUP = { raw: "원재료", sub: "부재료", semi: SEMI, wip: SEMI };
 
-  var data = { business: null, entries: [] };
+  // ---------- 원본 데이터 ----------
+  var easy = { business: null, entries: [] };
+  var orders = [];
   function reload() {
     var d = LedgerSync.read(LedgerSync.KEYS.easy, null);
-    data = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
+    easy = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
+    var w = LedgerSync.read(LedgerSync.KEYS.workOrders, null);
+    orders = (w && Array.isArray(w.orders)) ? w.orders : [];
   }
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
-  function won(n) { return num(n) + "원"; }
+  function fmtQty(n) { return Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 3 }); }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  function codeSeq(code) { var m = /-(\d+)$/.exec(code || ""); return m ? parseInt(m[1], 10) : 0; }
 
   // ---------- 기간 ----------
   var now = new Date();
@@ -175,78 +243,150 @@
     render();
   }
 
-  // ---------- 수불 행 만들기 (매입 = 정상입고, 매출 = 정상출고) ----------
+  // ---------- 수불 행 만들기 (원본에서 그때그때 계산) ----------
   function moves() {
-    var r = range();
-    var out = [];
-    data.entries.forEach(function (e) {
-      var item = (ITEM_OF[e.type] || {})[e.category];
-      if (!item || !e.date || e.date < r.from || e.date > r.to) return;
-      out.push({
-        id: e.id, date: e.date, code: e.code || "", item: item, partner: e.partner || "", memo: e.memo || "",
-        kind: e.type === "buy" ? "in" : "out",
-        inAmt: e.type === "buy" ? (+e.supply || 0) : 0,
-        outAmt: e.type === "sale" ? (+e.supply || 0) : 0
+    var r = range(), out = [];
+    function inR(d) { return d && d >= r.from && d <= r.to; }
+    function push(m) { m.qty = +m.qty || 0; out.push(m); }
+
+    // 매입매출장: 매입 → 구매입고, 매출 → 판매출고
+    easy.entries.forEach(function (e) {
+      if (!inR(e.date)) return;
+      var group = e.type === "buy" ? BUY_GROUP[e.category] : SALE_GROUP[e.category];
+      if (!group) return; // 재고 거래가 아닌 예전 분류
+      push({ date: e.date, ref: e.code || "", src: "매입매출장", type: e.type === "buy" ? "buy" : "sale",
+        group: group, name: e.item || "", qty: e.qty, unit: e.unit || "", amount: +e.supply || 0,
+        who: [e.partner, e.memo].filter(Boolean).join(" · "), href: LedgerSync.editUrl(e.id) });
+    });
+
+    // 작업지시서: 생산량 → 생산입고, 투입 자재 → 생산출고
+    orders.forEach(function (o) {
+      if (!inR(o.date)) return;
+      var href = LedgerSync.woEditUrl(o.id);
+      push({ date: o.date, ref: o.code || "", src: "작업지시서", type: "prodin",
+        group: WO_PRODUCT_GROUP[o.pkind] || "제품", name: o.product || "", qty: o.qty, unit: o.unit || "", amount: null,
+        who: "생산", href: href });
+      (o.lines || []).forEach(function (l, i) {
+        push({ date: o.date, ref: o.code || "", src: "작업지시서", type: "prodout",
+          group: WO_LINE_GROUP[l.kind] || "원재료", name: l.name || "", qty: l.qty, unit: l.unit || "", amount: null,
+          who: "→ " + (o.product || "") + (l.note ? " · " + l.note : ""), href: href, line: i + 1 });
       });
     });
+
+    // 대체입고·대체출고: 대체 입출고 페이지가 생기면 여기에 더해요 (준비 예정)
+
     out.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return codeSeq(a.code) - codeSeq(b.code);
+      if (a.ref !== b.ref) return a.ref < b.ref ? -1 : 1;
+      return (a.type === "prodin" ? 0 : 1) - (b.type === "prodin" ? 0 : 1) || (a.line || 0) - (b.line || 0);
     });
     return out;
   }
 
-  var tab = "";
-  var KIND_TXT = { in: "정상입고", out: "정상출고", alt: "대체출고" };
-
+  var groupTab = "";
   function render() {
-    var b = data.business;
+    var b = easy.business;
     $("bizLabel").textContent = b ? (b.name || "상호 미입력") + " · " + KIND[b.kind] + " · " + TAX[b.tax] : "사업자 정보는 매입매출장에서 입력하세요";
     $("periodLabel").textContent = periodText();
     document.querySelectorAll("#periodMode button").forEach(function (x) { x.classList.toggle("on", x.dataset.mode === period.mode); });
 
     var all = moves();
-    var inSum = 0, outSum = 0, inCnt = 0, outCnt = 0;
-    all.forEach(function (m) {
-      if (m.kind === "in") { inSum += m.inAmt; inCnt++; } else { outSum += m.outAmt; outCnt++; }
-    });
-    $("sumIn").textContent = won(inSum); $("sumInCnt").textContent = inCnt + "건";
-    $("sumOut").textContent = won(outSum); $("sumOutCnt").textContent = outCnt + "건";
 
-    // 품목구분 탭 (예전 분류는 실제로 있을 때만)
-    var items = ITEMS.slice();
-    all.forEach(function (m) { if (items.indexOf(m.item) < 0) items.push(m.item); });
-    if (tab && items.indexOf(tab) < 0) tab = "";
-    $("itemTabs").innerHTML = ['<button data-item=""' + (tab ? "" : ' class="on"') + ">전체</button>"].concat(items.map(function (it) {
-      var c = all.filter(function (m) { return m.item === it; }).length;
-      return '<button data-item="' + esc(it) + '"' + (tab === it ? ' class="on"' : "") + ">" + esc(it) + " (" + c + ")</button>";
+    // 요약 카드
+    var cnt = {}; TYPES.forEach(function (x) { cnt[x.id] = 0; });
+    all.forEach(function (m) { cnt[m.type]++; });
+    $("sumIn").textContent = (cnt.buy + cnt.prodin + cnt.altin) + "건";
+    $("sumInS").textContent = "구매 " + cnt.buy + " · 생산 " + cnt.prodin + " · 대체 " + cnt.altin;
+    $("sumOut").textContent = (cnt.prodout + cnt.sale + cnt.altout) + "건";
+    $("sumOutS").textContent = "생산 " + cnt.prodout + " · 판매 " + cnt.sale + " · 대체 " + cnt.altout;
+
+    // 품목구분 탭
+    var groups = GROUPS.slice();
+    all.forEach(function (m) { if (groups.indexOf(m.group) < 0) groups.push(m.group); });
+    if (groupTab && groups.indexOf(groupTab) < 0) groupTab = "";
+    $("groupTabs").innerHTML = ['<button data-g=""' + (groupTab ? "" : ' class="on"') + ">전체 (" + all.length + ")</button>"].concat(groups.map(function (g) {
+      var c = all.filter(function (m) { return m.group === g; }).length;
+      return '<button data-g="' + esc(g) + '"' + (groupTab === g ? ' class="on"' : "") + ">" + esc(g) + " (" + c + ")</button>";
     })).join("");
 
-    var rows = tab ? all.filter(function (m) { return m.item === tab; }) : all;
-    $("listTitle").textContent = "수불 내역 · " + periodText() + (tab ? " · " + tab : "");
+    // 수불구분 선택 (처음 한 번)
+    var ts = $("typeSel");
+    if (!ts.options.length) {
+      ts.innerHTML = '<option value="">전체</option><optgroup label="정상입고">' +
+        TYPES.filter(function (x) { return x.dir === "in"; }).map(function (x) { return '<option value="' + x.id + '">' + x.name + "</option>"; }).join("") +
+        '</optgroup><optgroup label="정상출고">' +
+        TYPES.filter(function (x) { return x.dir === "out"; }).map(function (x) { return '<option value="' + x.id + '">' + x.name + "</option>"; }).join("") +
+        "</optgroup>";
+    }
+
+    var type = ts.value, q = $("search").value.trim().toLowerCase();
+    var rows = all.filter(function (m) {
+      if (groupTab && m.group !== groupTab) return false;
+      if (type && m.type !== type) return false;
+      if (q && (m.name + " " + m.ref + " " + m.who).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    $("listTitle").textContent = "수불 내역 · " + periodText() + (groupTab ? " · " + groupTab : "") + (type ? " · " + TYPE_BY[type].name : "");
+
+    var noQty = rows.filter(function (m) { return !m.qty; }).length;
+    $("noQtyWarn").hidden = !noQty;
+    $("noQtyWarn").textContent = "수량이 없는 매입매출장 거래가 " + noQty + "건 있어요. 매입매출장에서 품목명·수량을 넣으면 수불 수량에 더해져요.";
+
     if (!rows.length) {
-      $("rows").innerHTML = '<tr><td colspan="9" class="empty">이 기간에는 재고 거래가 없어요.</td></tr>';
-      $("foot").innerHTML = "";
+      $("rows").innerHTML = '<tr><td colspan="12" class="empty">' + periodText() + "에는 조건에 맞는 입출고가 없어요.</td></tr>";
     } else {
-      var ti = 0, to = 0;
+      var tIn = {}, tOut = {};
       $("rows").innerHTML = rows.map(function (m) {
-        ti += m.inAmt; to += m.outAmt;
+        var t = TYPE_BY[m.type], isIn = t.dir === "in";
+        if (m.qty) { var u = m.unit || "(단위 없음)"; if (isIn) tIn[u] = (tIn[u] || 0) + m.qty; else tOut[u] = (tOut[u] || 0) + m.qty; }
         return "<tr>" +
           "<td>" + esc(m.date) + "</td>" +
-          '<td class="code">' + esc(m.code) + "</td>" +
-          '<td><span class="tag ' + m.kind + '">' + KIND_TXT[m.kind] + "</span></td>" +
-          "<td>" + esc(m.item) + "</td>" +
-          "<td>" + esc(m.partner || "-") + "</td>" +
-          '<td class="num">' + (m.inAmt ? num(m.inAmt) : "") + "</td>" +
-          '<td class="num">' + (m.outAmt ? num(m.outAmt) : "") + "</td>" +
-          "<td>" + esc(m.memo) + "</td>" +
-          '<td><a class="edit" href="' + esc(LedgerSync.editUrl(m.id)) + '">수정</a></td>' +
+          '<td class="code">' + esc(m.ref) + (m.line ? "-" + m.line : "") + "</td>" +
+          '<td><span class="tag src">' + m.src + "</span></td>" +
+          '<td><span class="tag ' + m.type + '">' + t.name + "</span></td>" +
+          "<td>" + esc(m.group) + "</td>" +
+          "<td>" + (m.name ? esc(m.name) : '<span style="color:#b8c0c8">(품목명 없음)</span>') + "</td>" +
+          '<td class="num' + (isIn && m.qty ? " in" : "") + '">' + (isIn && m.qty ? fmtQty(m.qty) : "") + "</td>" +
+          '<td class="num' + (!isIn && m.qty ? " out" : "") + '">' + (!isIn && m.qty ? fmtQty(m.qty) : "") + "</td>" +
+          "<td>" + esc(m.unit) + "</td>" +
+          '<td class="num">' + (m.amount == null ? "" : num(m.amount)) + "</td>" +
+          "<td>" + esc(m.who) + "</td>" +
+          '<td><a class="edit" href="' + esc(m.href) + '">수정</a></td>' +
           "</tr>";
       }).join("");
-      $("foot").innerHTML = '<tr><td colspan="5">합계 (' + rows.length + '건)</td><td class="num">' + num(ti) +
-        '</td><td class="num">' + num(to) + '</td><td colspan="2"></td></tr>';
     }
-    $("listNote").textContent = "한 줄이 매입매출장 거래 한 건이에요. 일자 순, 같은 날이면 채번 순으로 보여요.";
+
+    renderSummary(all);
+  }
+
+  // 품목별 집계 (품목구분 + 품목명 + 단위가 같으면 한 품목)
+  function renderSummary(all) {
+    $("sumTitle").textContent = "품목별 수불 집계 · " + periodText() + (groupTab ? " · " + groupTab : "");
+    var map = {}, keys = [];
+    all.forEach(function (m) {
+      if (!m.qty) return;
+      if (groupTab && m.group !== groupTab) return;
+      var k = m.group + "|" + m.name + "|" + m.unit;
+      if (!map[k]) { map[k] = { group: m.group, name: m.name, unit: m.unit, buy: 0, prodin: 0, altin: 0, prodout: 0, sale: 0, altout: 0 }; keys.push(k); }
+      map[k][m.type] += m.qty;
+    });
+    var itemCount = {};
+    all.forEach(function (m) { if (m.qty) itemCount[m.group + "|" + m.name + "|" + m.unit] = 1; });
+    $("sumItems").textContent = Object.keys(itemCount).length + "개";
+
+    keys.sort(function (a, b) {
+      var ga = GROUPS.indexOf(map[a].group), gb = GROUPS.indexOf(map[b].group);
+      if (ga !== gb) return (ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb);
+      return map[a].name < map[b].name ? -1 : map[a].name > map[b].name ? 1 : 0;
+    });
+    function c(v) { return '<td class="num' + (v ? "" : " zero") + '">' + fmtQty(v) + "</td>"; }
+    $("sumRows").innerHTML = keys.length ? keys.map(function (k) {
+      var x = map[k], ti = x.buy + x.prodin + x.altin, to = x.prodout + x.sale + x.altout, d = ti - to;
+      return "<tr><td>" + esc(x.group) + "</td><td>" + (x.name ? esc(x.name) : "(품목명 없음)") + "</td><td>" + esc(x.unit) + "</td>" +
+        c(x.buy) + c(x.prodin) + c(x.altin) + '<td class="num in">' + fmtQty(ti) + "</td>" +
+        c(x.prodout) + c(x.sale) + c(x.altout) + '<td class="num out">' + fmtQty(to) + "</td>" +
+        '<td class="num" style="font-weight:700">' + (d > 0 ? "+" : "") + fmtQty(d) + "</td></tr>";
+    }).join("") : '<tr><td colspan="12" class="empty">수량이 있는 입출고가 없어요.</td></tr>';
   }
 
   // ---------- 이벤트 ----------
@@ -260,10 +400,12 @@
     period.year = d.getFullYear(); period.month = d.getMonth() + 1; period.quarter = Math.floor(d.getMonth() / 3) + 1;
     render();
   });
-  $("itemTabs").addEventListener("click", function (e) {
-    var bt = e.target.closest("button[data-item]");
-    if (bt) { tab = bt.dataset.item; render(); }
+  $("groupTabs").addEventListener("click", function (e) {
+    var bt = e.target.closest("button[data-g]");
+    if (bt) { groupTab = bt.dataset.g; render(); }
   });
+  $("typeSel").addEventListener("change", render);
+  $("search").addEventListener("input", render);
 
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
   LedgerSync.onChange(function () { reload(); render(); });
