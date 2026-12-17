@@ -9,6 +9,7 @@
         - easyLedger.v1                  매입매출장 (사업자 정보, 매출·매입 거래, 채번)
         - easyLedger.journal.entries     일반분개장에서 직접 입력한 전표
         - easyLedger.journal.accounts    일반분개장에서 추가한 계정과목
+        - easyLedger.workOrders          작업지시서 (원가계산·법인결산 > 원가계산 > 작업지시서)
    2) 다른 화면의 데이터가 필요하면 원본을 읽어서 그때그때 계산해요.
       (예: 일반분개장의 자동 전표, 매입매출장 요약의 분개장 금액)
    3) 어느 화면에서 고치든 원본을 고쳐요. 그러면 원본을 읽는 모든 화면이 따라 바뀌어요.
@@ -26,7 +27,8 @@
   var KEYS = {
     easy: "easyLedger.v1",
     journalEntries: "easyLedger.journal.entries",
-    journalAccounts: "easyLedger.journal.accounts"
+    journalAccounts: "easyLedger.journal.accounts",
+    workOrders: "easyLedger.workOrders"
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
   var PAGES = [
