@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재고수불리스트 - 사업자 회계</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
+    --blue: #1d64d8; --blue-soft: #e8f0fd; --red: #d64545; --red-soft: #fdecec;
+    --orange: #c46a00; --orange-soft: #fff3e0; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .biz { color: var(--muted); font-size: 15px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  button, input, select { font: inherit; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: #eef2f6; }
+  button.small { padding: 4px 10px; font-size: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 20px; }
+  .panel h2 { font-size: 18px; margin: 0 0 14px; }
+  .period { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .period .label { font-size: 22px; font-weight: 700; min-width: 170px; text-align: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--text); color: #fff; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button.on { background: var(--text); color: #fff; border-color: var(--text); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+  .card { border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); background: var(--card); }
+  .card .t { font-size: 15px; color: var(--muted); }
+  .card .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .card .s { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .card.in { background: var(--red-soft); border-color: #f6caca; } .card.in .v { color: var(--red); }
+  .card.out { background: var(--blue-soft); border-color: #c9dbfa; } .card.out .v { color: var(--blue); }
+  .card.alt { background: var(--orange-soft); border-color: #f5d9b0; } .card.alt .v { color: var(--orange); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; background: #fafbfc; }
+  td.num, th.num { text-align: right; }
+  td.code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: var(--muted); }
+  tfoot td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+  .tag.in { background: var(--red-soft); color: var(--red); }
+  .tag.out { background: var(--blue-soft); color: var(--blue); }
+  .tag.alt { background: var(--orange-soft); color: var(--orange); }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .todo { background: #fffbea; border: 1px dashed #e9c46a; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #7a5b00; }
+  a.edit { color: var(--blue); font-size: 14px; }
+  @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } }
+  @media print { .period button, .period .seg, .tabs, a.edit { display: none !important; } body { background: #fff; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 재고수불리스트</h1>
+  <div class="biz" id="bizLabel"></div>
+</header>
+
+<main>
+  <div class="period">
+    <div class="seg" id="periodMode">
+      <button data-mode="month" class="on">월별</button>
+      <button data-mode="quarter">분기별</button>
+      <button data-mode="year">연간</button>
+    </div>
+    <button id="prevPeriod" aria-label="이전 기간">◀</button>
+    <div class="label" id="periodLabel"></div>
+    <button id="nextPeriod" aria-label="다음 기간">▶</button>
+    <button id="thisPeriod" class="small">오늘로</button>
+  </div>
+
+  <div class="cards">
+    <div class="card in"><div class="t">정상입고 (매입)</div><div class="v" id="sumIn">0원</div><div class="s" id="sumInCnt"></div></div>
+    <div class="card out"><div class="t">정상출고 (매출)</div><div class="v" id="sumOut">0원</div><div class="s" id="sumOutCnt"></div></div>
+    <div class="card alt"><div class="t">대체출고</div><div class="v" id="sumAlt">0원</div><div class="s">입력 기능 준비 중</div></div>
+  </div>
+
+  <section class="panel">
+    <h2 id="listTitle">수불 내역</h2>
+    <div class="tabs" id="itemTabs"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>일자</th><th>채번코드</th><th>수불구분</th><th>품목구분</th><th>거래처</th>
+            <th class="num">입고 금액</th><th class="num">출고 금액</th><th>메모</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+    <p class="note" id="listNote"></p>
+    <p class="note">
+      이 화면은 <b>매입매출장</b>의 재고 거래를 읽어서 보여줘요. 고치려면 줄 오른쪽 "수정"을 누르세요 (매입매출장 수정 화면이 열려요).<br>
+      입고 금액은 매입 공급가액, 출고 금액은 매출 공급가액(판매가)이에요.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>앞으로 보완할 내용</h2>
+    <div class="todo">
+      · 품목명·수량·단가 입력과 품목별 재고 잔량·잔액<br>
+      · 대체출고(판매 외 출고: 자가사용, 견본, 원재료 → 제품 투입 등) 입력<br>
+      · 출고 원가(매출원가) 계산 방식 선택
+    </div>
+  </section>
+</main>
+
+<!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
+<script src="ledger-sync.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KIND = { corp: "법인사업자", indiv: "개인사업자" };
+  var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
+
+  // 매입매출장 분류 → 품목구분 (재고 거래만)
+  var ITEM_OF = {
+    sale: { "상품매출": "상품", "제품매출": "제품", "반제품매출": "반제품" },
+    buy: { "상품": "상품", "원재료": "원재료", "부재료": "부재료", "상품·원재료 구입": "상품·원재료(예전 분류)" }
+  };
+  var ITEMS = ["상품", "제품", "반제품", "원재료", "부재료"];
+
+  var data = { business: null, entries: [] };
+  function reload() {
+    var d = LedgerSync.read(LedgerSync.KEYS.easy, null);
+    data = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
+  }
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
+  function won(n) { return num(n) + "원"; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function codeSeq(code) { var m = /-(\d+)$/.exec(code || ""); return m ? parseInt(m[1], 10) : 0; }
+
+  // ---------- 기간 ----------
+  var now = new Date();
+  var period = { mode: "month", year: now.getFullYear(), month: now.getMonth() + 1, quarter: Math.floor(now.getMonth() / 3) + 1 };
+  function range() {
+    var y = period.year, a, b;
+    if (period.mode === "month") { a = b = period.month; }
+    else if (period.mode === "quarter") { a = (period.quarter - 1) * 3 + 1; b = period.quarter * 3; }
+    else { a = 1; b = 12; }
+    return { from: y + "-" + pad(a) + "-01", to: y + "-" + pad(b) + "-31" };
+  }
+  function periodText() {
+    if (period.mode === "month") return period.year + "년 " + period.month + "월";
+    if (period.mode === "quarter") return period.year + "년 " + period.quarter + "분기";
+    return period.year + "년 전체";
+  }
+  function move(step) {
+    if (period.mode === "month") {
+      period.month += step;
+      if (period.month < 1) { period.month = 12; period.year--; }
+      if (period.month > 12) { period.month = 1; period.year++; }
+    } else if (period.mode === "quarter") {
+      period.quarter += step;
+      if (period.quarter < 1) { period.quarter = 4; period.year--; }
+      if (period.quarter > 4) { period.quarter = 1; period.year++; }
+    } else period.year += step;
+    render();
+  }
+
+  // ---------- 수불 행 만들기 (매입 = 정상입고, 매출 = 정상출고) ----------
+  function moves() {
+    var r = range();
+    var out = [];
+    data.entries.forEach(function (e) {
+      var item = (ITEM_OF[e.type] || {})[e.category];
+      if (!item || !e.date || e.date < r.from || e.date > r.to) return;
+      out.push({
+        id: e.id, date: e.date, code: e.code || "", item: item, partner: e.partner || "", memo: e.memo || "",
+        kind: e.type === "buy" ? "in" : "out",
+        inAmt: e.type === "buy" ? (+e.supply || 0) : 0,
+        outAmt: e.type === "sale" ? (+e.supply || 0) : 0
+      });
+    });
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return codeSeq(a.code) - codeSeq(b.code);
+    });
+    return out;
+  }
+
+  var tab = "";
+  var KIND_TXT = { in: "정상입고", out: "정상출고", alt: "대체출고" };
+
+  function render() {
+    var b = data.business;
+    $("bizLabel").textContent = b ? (b.name || "상호 미입력") + " · " + KIND[b.kind] + " · " + TAX[b.tax] : "사업자 정보는 매입매출장에서 입력하세요";
+    $("periodLabel").textContent = periodText();
+    document.querySelectorAll("#periodMode button").forEach(function (x) { x.classList.toggle("on", x.dataset.mode === period.mode); });
+
+    var all = moves();
+    var inSum = 0, outSum = 0, inCnt = 0, outCnt = 0;
+    all.forEach(function (m) {
+      if (m.kind === "in") { inSum += m.inAmt; inCnt++; } else { outSum += m.outAmt; outCnt++; }
+    });
+    $("sumIn").textContent = won(inSum); $("sumInCnt").textContent = inCnt + "건";
+    $("sumOut").textContent = won(outSum); $("sumOutCnt").textContent = outCnt + "건";
+
+    // 품목구분 탭 (예전 분류는 실제로 있을 때만)
+    var items = ITEMS.slice();
+    all.forEach(function (m) { if (items.indexOf(m.item) < 0) items.push(m.item); });
+    if (tab && items.indexOf(tab) < 0) tab = "";
+    $("itemTabs").innerHTML = ['<button data-item=""' + (tab ? "" : ' class="on"') + ">전체</button>"].concat(items.map(function (it) {
+      var c = all.filter(function (m) { return m.item === it; }).length;
+      return '<button data-item="' + esc(it) + '"' + (tab === it ? ' class="on"' : "") + ">" + esc(it) + " (" + c + ")</button>";
+    })).join("");
+
+    var rows = tab ? all.filter(function (m) { return m.item === tab; }) : all;
+    $("listTitle").textContent = "수불 내역 · " + periodText() + (tab ? " · " + tab : "");
+    if (!rows.length) {
+      $("rows").innerHTML = '<tr><td colspan="9" class="empty">이 기간에는 재고 거래가 없어요.</td></tr>';
+      $("foot").innerHTML = "";
+    } else {
+      var ti = 0, to = 0;
+      $("rows").innerHTML = rows.map(function (m) {
+        ti += m.inAmt; to += m.outAmt;
+        return "<tr>" +
+          "<td>" + esc(m.date) + "</td>" +
+          '<td class="code">' + esc(m.code) + "</td>" +
+          '<td><span class="tag ' + m.kind + '">' + KIND_TXT[m.kind] + "</span></td>" +
+          "<td>" + esc(m.item) + "</td>" +
+          "<td>" + esc(m.partner || "-") + "</td>" +
+          '<td class="num">' + (m.inAmt ? num(m.inAmt) : "") + "</td>" +
+          '<td class="num">' + (m.outAmt ? num(m.outAmt) : "") + "</td>" +
+          "<td>" + esc(m.memo) + "</td>" +
+          '<td><a class="edit" href="' + esc(LedgerSync.editUrl(m.id)) + '">수정</a></td>' +
+          "</tr>";
+      }).join("");
+      $("foot").innerHTML = '<tr><td colspan="5">합계 (' + rows.length + '건)</td><td class="num">' + num(ti) +
+        '</td><td class="num">' + num(to) + '</td><td colspan="2"></td></tr>';
+    }
+    $("listNote").textContent = "한 줄이 매입매출장 거래 한 건이에요. 일자 순, 같은 날이면 채번 순으로 보여요.";
+  }
+
+  // ---------- 이벤트 ----------
+  document.querySelectorAll("#periodMode button").forEach(function (x) {
+    x.addEventListener("click", function () { period.mode = x.dataset.mode; render(); });
+  });
+  $("prevPeriod").addEventListener("click", function () { move(-1); });
+  $("nextPeriod").addEventListener("click", function () { move(1); });
+  $("thisPeriod").addEventListener("click", function () {
+    var d = new Date();
+    period.year = d.getFullYear(); period.month = d.getMonth() + 1; period.quarter = Math.floor(d.getMonth() / 3) + 1;
+    render();
+  });
+  $("itemTabs").addEventListener("click", function (e) {
+    var bt = e.target.closest("button[data-item]");
+    if (bt) { tab = bt.dataset.item; render(); }
+  });
+
+  // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
+  LedgerSync.onChange(function () { reload(); render(); });
+
+  reload();
+  render();
+})();
+</script>
+</body>
+</html>

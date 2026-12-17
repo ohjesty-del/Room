@@ -17,6 +17,8 @@
         - 다른 탭·창에서 데이터를 고쳤을 때
         - 다른 화면에 갔다가 '뒤로 가기'로 돌아왔을 때
         - 다른 탭을 보다가 이 탭으로 돌아왔는데 그 사이 데이터가 바뀌었을 때
+   5) 이 파일을 불러오면 화면 맨 위에 모든 화면을 오가는 공통 메뉴가 자동으로 붙어요.
+      새 화면을 만들면 아래 PAGES 목록에 한 줄 추가하세요.
    ===================================================================== */
 (function () {
   "use strict";
@@ -26,6 +28,15 @@
     journalEntries: "easyLedger.journal.entries",
     journalAccounts: "easyLedger.journal.accounts"
   };
+  // 프로그램 화면 목록 (공통 메뉴 순서)
+  var PAGES = [
+    { file: "journal.html",   icon: "📘", name: "일반분개장",     desc: "재고 구입·판매 외의 거래" },
+    { file: "index.html",     icon: "📒", name: "매입매출장",     desc: "재고 구입·판매" },
+    { file: "inventory.html", icon: "📦", name: "재고수불리스트", desc: "입고·출고 수불" },
+    { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
+    { file: "cost.html",      icon: "🏭", name: "원가계산",       desc: "재료비·노무비·경비, 제조·매출원가" },
+    { file: "closing.html",   icon: "📊", name: "법인결산",       desc: "결산 정리·재무제표" }
+  ];
   var listeners = [];
   var last = snapshot();
 
@@ -68,9 +79,49 @@
   });
   window.addEventListener("focus", check);
 
+  // 저장소에서 JSON 읽기 (없거나 깨졌으면 fallback)
+  function read(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key));
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  // ---------- 공통 메뉴 ----------
+  function currentFile() {
+    var f = decodeURIComponent(location.pathname.split("/").pop() || "");
+    return f || "index.html";
+  }
+  function mountNav() {
+    if (document.getElementById("ledgerNav")) return;
+    var css = document.createElement("style");
+    css.textContent =
+      "#ledgerNav{background:#1f2933;color:#fff;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}" +
+      "#ledgerNav .in{max-width:1200px;margin:0 auto;padding:0 12px;display:flex;align-items:stretch;gap:2px;overflow-x:auto}" +
+      "#ledgerNav a{display:flex;align-items:center;gap:6px;padding:10px 14px;color:#cbd2d9;text-decoration:none;font-size:15px;white-space:nowrap;border-bottom:3px solid transparent}" +
+      "#ledgerNav a:hover{color:#fff;background:rgba(255,255,255,.06)}" +
+      "#ledgerNav a.on{color:#fff;font-weight:700;border-bottom-color:#5b9cff}" +
+      "#ledgerNav .no{font-size:12px;opacity:.7}" +
+      "@media print{#ledgerNav{display:none}}";
+    document.head.appendChild(css);
+    var nav = document.createElement("nav");
+    nav.id = "ledgerNav";
+    nav.setAttribute("aria-label", "프로그램 메뉴");
+    var cur = currentFile();
+    nav.innerHTML = '<div class="in">' + PAGES.map(function (p, i) {
+      return '<a href="' + p.file + '"' + (p.file === cur ? ' class="on" aria-current="page"' : "") +
+        ' title="' + p.desc + '"><span class="no">' + (i + 1) + "</span>" + p.icon + " " + p.name + "</a>";
+    }).join("") + "</div>";
+    document.body.insertBefore(nav, document.body.firstChild);
+  }
+  if (document.body) mountNav();
+  else document.addEventListener("DOMContentLoaded", mountNav);
+
   window.LedgerSync = {
     PREFIX: PREFIX,
     KEYS: KEYS,
+    PAGES: PAGES,
+    read: read,
     // 데이터가 바뀌면 cb(바뀐 데이터 이름 목록)를 불러요
     onChange: function (cb) { listeners.push(cb); },
     // 이 화면이 직접 저장한 뒤 부르면, 자기 변경을 "바뀜"으로 다시 알리지 않아요

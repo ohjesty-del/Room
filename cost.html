@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원가계산 - 사업자 회계</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
+    --blue: #1d64d8; --blue-soft: #e8f0fd; --red: #d64545; --red-soft: #fdecec;
+    --green: #1f8a4c; --green-soft: #e6f6ec; --orange: #c46a00; --orange-soft: #fff3e0; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .biz { color: var(--muted); font-size: 15px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: #eef2f6; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 20px; }
+  .panel h2 { font-size: 18px; margin: 0 0 14px; }
+  .period { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .period .label { font-size: 22px; font-weight: 700; min-width: 110px; text-align: center; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .card { border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); background: var(--card); }
+  .card .t { font-size: 15px; color: var(--muted); }
+  .card .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .card .s { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .card.red { background: var(--red-soft); border-color: #f6caca; } .card.red .v { color: var(--red); }
+  .card.blue { background: var(--blue-soft); border-color: #c9dbfa; } .card.blue .v { color: var(--blue); }
+  .card.orange { background: var(--orange-soft); border-color: #f5d9b0; } .card.orange .v { color: var(--orange); }
+  .card.green { background: var(--green-soft); border-color: #c3e8d1; } .card.green .v { color: var(--green); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; background: #fafbfc; }
+  td.num, th.num { text-align: right; }
+  tr.total td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
+  td.zero { color: #b8c0c8; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .warn { background: var(--orange-soft); border: 1px solid #f5d9b0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 14px; }
+  .todo { background: #fffbea; border: 1px dashed #e9c46a; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #7a5b00; }
+  a { color: var(--blue); }
+  @media (max-width: 800px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+  @media print { .period button { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏭 원가계산</h1>
+  <div class="biz" id="bizLabel"></div>
+</header>
+
+<main>
+  <div class="period">
+    <button id="prevYear" aria-label="이전 연도">◀</button>
+    <div class="label" id="yearLabel"></div>
+    <button id="nextYear" aria-label="다음 연도">▶</button>
+  </div>
+  <div class="cards">
+    <div class="card red"><div class="t">원재료 매입</div><div class="v" id="cRaw">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+    <div class="card red"><div class="t">부재료 매입</div><div class="v" id="cSub">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+    <div class="card orange"><div class="t">상품 매입</div><div class="v" id="cGoods">0원</div><div class="s">상품매출원가 계산 기초</div></div>
+    <div class="card blue"><div class="t">제품·반제품 매출</div><div class="v" id="cProd">0원</div><div class="s">매입매출장 · 공급가액</div></div>
+  </div>
+
+  <section class="panel">
+    <h2 id="monthTitle">월별 재료·상품 입고와 매출</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>월</th><th class="num">원재료 매입</th><th class="num">부재료 매입</th><th class="num">상품 매입</th>
+        <th class="num">상품매출</th><th class="num">제품매출</th><th class="num">반제품매출</th></tr></thead>
+      <tbody id="monthRows"></tbody>
+    </table></div>
+    <p class="note">매입매출장의 재고 거래를 읽어서 계산해요. 거래를 고치면 이 표도 바로 바뀌어요. 자세한 입출고는 <a href="inventory.html">재고수불리스트</a>에서 보세요.</p>
+  </section>
+
+  <section class="panel">
+    <h2>원가계산 순서 (앞으로 보완할 내용)</h2>
+    <div class="todo">
+      1. 재료비 = 기초 재료 재고 + 당기 재료 매입(위 표) − 기말 재료 재고 (재고수불리스트 수량·단가와 연동)<br>
+      2. 노무비·제조경비 집계 (일반분개장에 제조원가 계정을 추가해 연동)<br>
+      3. 당기총제조원가 → 기초·기말 재공품 반영 → 당기제품제조원가 (제조원가명세서)<br>
+      4. 매출원가 = 기초 재고 + 당기 매입(또는 제조원가) − 기말 재고 (상품·제품)<br>
+      5. 원가 계산 방법 선택 (선입선출법, 총평균법, 이동평균법 등)
+    </div>
+  </section>
+</main>
+
+<!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
+<script src="ledger-sync.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KIND = { corp: "법인사업자", indiv: "개인사업자" };
+  var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
+  function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
+  function won(n) { return num(n) + "원"; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function bizText(b) { return b ? (b.name || "상호 미입력") + " · " + KIND[b.kind] + " · " + TAX[b.tax] : "사업자 정보는 매입매출장에서 입력하세요"; }
+  var year = new Date().getFullYear();
+  var easy = { business: null, entries: [] }, journal = [];
+  // 원본 데이터 다시 읽기
+  function reload() {
+    var d = LedgerSync.read(LedgerSync.KEYS.easy, null);
+    easy = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
+    var j = LedgerSync.read(LedgerSync.KEYS.journalEntries, []);
+    journal = Array.isArray(j) ? j : [];
+  }
+  var COLS = [
+    ["buy", "원재료"], ["buy", "부재료"], ["buy", "상품"],
+    ["sale", "상품매출"], ["sale", "제품매출"], ["sale", "반제품매출"]
+  ];
+  function render() {
+    $("bizLabel").textContent = bizText(easy.business);
+    $("yearLabel").textContent = year + "년";
+    var m = [], tot = COLS.map(function () { return 0; });
+    for (var i = 0; i < 12; i++) m.push(COLS.map(function () { return 0; }));
+    easy.entries.forEach(function (e) {
+      if (!e.date || String(e.date).slice(0, 4) !== String(year)) return;
+      var mi = parseInt(String(e.date).slice(5, 7), 10) - 1;
+      COLS.forEach(function (c, ci) {
+        if (e.type === c[0] && e.category === c[1]) { m[mi][ci] += +e.supply || 0; tot[ci] += +e.supply || 0; }
+      });
+    });
+    $("cRaw").textContent = won(tot[0]);
+    $("cSub").textContent = won(tot[1]);
+    $("cGoods").textContent = won(tot[2]);
+    $("cProd").textContent = won(tot[4] + tot[5]);
+    $("monthTitle").textContent = "월별 재료·상품 입고와 매출 · " + year + "년";
+    function cells(arr) {
+      return arr.map(function (v) { return '<td class="num' + (v ? "" : " zero") + '">' + num(v) + "</td>"; }).join("");
+    }
+    $("monthRows").innerHTML = m.map(function (row, i) {
+      return "<tr><td>" + (i + 1) + "월</td>" + cells(row) + "</tr>";
+    }).join("") + '<tr class="total"><td>합계</td>' + cells(tot) + "</tr>";
+  }
+  $("prevYear").addEventListener("click", function () { year--; render(); });
+  $("nextYear").addEventListener("click", function () { year++; render(); });
+  // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
+  LedgerSync.onChange(function () { reload(); render(); });
+  reload();
+  render();
+})();
+</script>
+</body>
+</html>
