@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>쉬운 장부 - 사업자 회계</title>
+<title>매입매출장 - 사업자 회계</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* 공통 */
@@ -11,7 +11,7 @@ html, body { margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 #app-easy, #app-journal { min-height: 100vh; }
 
-/* ===== 쉬운 장부 화면 (#app-easy 안에서만 적용) ===== */
+/* ===== 매입매출장 화면 (#app-easy 안에서만 적용) ===== */
 #app-easy {--bg: #f5f7fa;
     --card: #ffffff;
     --text: #1f2933;
@@ -282,11 +282,11 @@ html, body { margin: 0; padding: 0; }
 </head>
 <body>
 
-<!-- ===================== 쉬운 장부 ===================== -->
+<!-- ===================== 매입매출장 ===================== -->
 <div id="app-easy">
 <header>
   <div>
-    <h1>📒 쉬운 장부</h1>
+    <h1>📒 매입매출장</h1>
     <div class="biz" id="bizLabel"></div>
   </div>
   <div class="tools">
@@ -458,7 +458,7 @@ html, body { margin: 0; padding: 0; }
   <div class="wrap top">
     <div class="brand"><b>복식부기 분개장</b><span id="brandSub"></span></div>
     <div class="row" style="gap:12px">
-      <button type="button" class="btn sm" data-go="easy">← 쉬운 장부</button>
+      <button type="button" class="btn sm" data-go="easy">← 매입매출장</button>
       <span id="store" class="store">저장소 연결 중</span>
       <span class="period" id="period"></span>
     </div>
@@ -648,10 +648,10 @@ html, body { margin: 0; padding: 0; }
 </div>
 
 <script>
-/* ===== 화면 전환: 쉬운 장부 ↔ 복식부기 분개장 =====
-   주소 끝이 #journal 이면 분개장을, 아니면 쉬운 장부를 보여줘요. */
+/* ===== 화면 전환: 매입매출장 ↔ 복식부기 분개장 =====
+   주소 끝이 #journal 이면 분개장을, 아니면 매입매출장을 보여줘요. */
 (function(){
-  var TITLES = { easy: '쉬운 장부 - 사업자 회계', journal: '복식부기 분개장 - 쉬운 장부' };
+  var TITLES = { easy: '매입매출장 - 사업자 회계', journal: '복식부기 분개장 - 매입매출장' };
   function show(){
     var v = location.hash === '#journal' ? 'journal' : 'easy';
     document.getElementById('app-easy').hidden = v !== 'easy';
@@ -1072,7 +1072,7 @@ html, body { margin: 0; padding: 0; }
     toast("엑셀 파일을 받았어요");
   }
   function backup() {
-    download("쉬운장부_백업_" + todayStr() + ".json", JSON.stringify(state, null, 2), "application/json");
+    download("매입매출장_백업_" + todayStr() + ".json", JSON.stringify(state, null, 2), "application/json");
     toast("백업 파일을 받았어요");
   }
   function restore(file) {
@@ -1088,7 +1088,7 @@ html, body { margin: 0; padding: 0; }
         render();
         toast("백업을 불러왔어요");
       } catch (e) {
-        alert("백업 파일을 읽지 못했어요. '쉬운 장부'에서 받은 백업 파일인지 확인해 주세요.");
+        alert("백업 파일을 읽지 못했어요. '매입매출장'에서 받은 백업 파일인지 확인해 주세요.");
       }
     };
     reader.readAsText(file);
@@ -1157,19 +1157,19 @@ html, body { margin: 0; padding: 0; }
 })();
 </script>
 <script>
-/* ===== 이 컴퓨터 저장소 연결 (쉬운 장부와 함께 쓰기) =====
+/* ===== 이 컴퓨터 저장소 연결 (매입매출장과 함께 쓰기) =====
    원래 분개장은 Claude 화면 안의 저장소를 썼어요. 여기서는 브라우저 저장소(localStorage)를 쓰고,
-   '쉬운 장부'(index.html)에 입력한 매출·매입을 복식부기 전표로 자동으로 바꿔서 함께 보여줘요.
+   '매입매출장'(index.html)에 입력한 매출·매입을 복식부기 전표로 자동으로 바꿔서 함께 보여줘요.
    외부 사이트로는 아무것도 보내지 않아요. */
 (function(){
-  var EASY_KEY = 'easyLedger.v1';           // 쉬운 장부 데이터
+  var EASY_KEY = 'easyLedger.v1';           // 매입매출장 데이터
   var J_PREFIX = 'easyLedger.journal.';     // 분개장이 직접 입력한 전표·계정
   var listeners = {};
 
   function readJSON(key, fallback){ try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch(e){ return fallback; } }
   function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
-  // ----- 쉬운 장부 거래 → 복식부기 전표 -----
+  // ----- 매입매출장 거래 → 복식부기 전표 -----
   var SALE_ACCT = { '상품매출':'401','제품매출':'404','용역·서비스매출':'411','임대료수입':'904','기타수입':'930' };
   var BUY_ACCT = {
     '상품·원재료 구입':'146','인건비':'801','임차료(월세)':'819','수도·전기·가스':'815','통신비':'814',
@@ -1211,15 +1211,15 @@ html, body { margin: 0; padding: 0; }
         var pa = payAcct(e);
         ls.push(line(pa, 0, total, (pa === '251' || pa === '253') ? cardPartner : ''));
       }
-      out.push({ id:'auto-' + e.id, no:no(e.date), date:e.date, memo:'[쉬운 장부] ' + who + (e.memo ? ' · ' + e.memo : ''), partner:p, lines:ls, total:total, auto:true });
+      out.push({ id:'auto-' + e.id, no:no(e.date), date:e.date, memo:'[매입매출장] ' + who + (e.memo ? ' · ' + e.memo : ''), partner:p, lines:ls, total:total, auto:true });
 
-      // 외상·카드 대금을 받거나 준 경우 (쉬운 장부에서 '완료' 누른 거래)
+      // 외상·카드 대금을 받거나 준 경우 (매입매출장에서 '완료' 누른 거래)
       if (e.pay === 'credit' && e.settled){
         var d = e.settledDate || e.date, oa = openAcct(e);
         var sl = e.type === 'sale'
           ? [ line('103', total, 0), line(oa, 0, total, p) ]
           : [ line(oa, total, 0, p), line('103', 0, total) ];
-        out.push({ id:'auto-' + e.id + '-settle', no:no(d), date:d, memo:'[쉬운 장부] ' + (p ? p + ' · ' : '') + (e.type==='sale' ? '외상 대금 받음' : '외상 대금 지급'), partner:p, lines:sl, total:total, auto:true });
+        out.push({ id:'auto-' + e.id + '-settle', no:no(d), date:d, memo:'[매입매출장] ' + (p ? p + ' · ' : '') + (e.type==='sale' ? '외상 대금 받음' : '외상 대금 지급'), partner:p, lines:sl, total:total, auto:true });
       }
     });
     return out;
@@ -1264,12 +1264,12 @@ html, body { margin: 0; padding: 0; }
       }
     };
   }
-  // 다른 탭에서 쉬운 장부를 고치면 바로 반영
+  // 다른 탭에서 매입매출장을 고치면 바로 반영
   window.addEventListener('storage', function(ev){
     if (ev.key === EASY_KEY || (ev.key||'').indexOf(J_PREFIX) === 0){ emit('entries'); emit('accounts'); updateBrand(); }
   });
 
-  // 같은 페이지의 쉬운 장부에서 거래를 바꾸면 바로 반영
+  // 같은 페이지의 매입매출장에서 거래를 바꾸면 바로 반영
   window.addEventListener('easyLedger:changed', function(){ emit('entries'); updateBrand(); });
 
   var downloads = {
@@ -1291,12 +1291,12 @@ html, body { margin: 0; padding: 0; }
     }
   };
 
-  // 상단에 쉬운 장부의 사업자 정보 표시
+  // 상단에 매입매출장의 사업자 정보 표시
   function updateBrand(){
     var b = (readJSON(EASY_KEY, {}) || {}).business, el = document.getElementById('brandSub');
     if (!el) return;
     var KIND = { corp:'법인사업자', indiv:'개인사업자' };
-    el.textContent = b ? ((b.name || '상호 미입력') + ' · ' + (KIND[b.kind] || '')) : '사업자 정보는 쉬운 장부에서 입력하세요';
+    el.textContent = b ? ((b.name || '상호 미입력') + ' · ' + (KIND[b.kind] || '')) : '사업자 정보는 매입매출장에서 입력하세요';
   }
   document.addEventListener('DOMContentLoaded', updateBrand);
 })();
@@ -1716,7 +1716,7 @@ html, body { margin: 0; padding: 0; }
         '<span class="mono muted" style="font-size:13px">'+esc(e.date)+'</span>'+
         '<span style="font-weight:600">'+esc(e.memo)+'</span>'+
         '</div><div class="row" style="gap:8px">'+
-        (e.auto ? '<span class="muted" style="font-size:13px">쉬운 장부에서 자동 생성 · 고치려면 쉬운 장부에서</span>' : confirm ? '<span class="muted" style="font-size:13px">이 전표를 삭제할까요?</span><button type="button" class="btn sm danger" data-del="'+esc(e.id)+'">삭제</button><button type="button" class="btn sm" data-cancel="1">취소</button>'
+        (e.auto ? '<span class="muted" style="font-size:13px">매입매출장에서 자동 생성 · 고치려면 매입매출장에서</span>' : confirm ? '<span class="muted" style="font-size:13px">이 전표를 삭제할까요?</span><button type="button" class="btn sm danger" data-del="'+esc(e.id)+'">삭제</button><button type="button" class="btn sm" data-cancel="1">취소</button>'
                  : '<button type="button" class="btn sm" data-ask="'+esc(e.id)+'">삭제</button>')+
         '</div></div><div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>계정과목</th><th>거래처</th><th class="drc" style="text-align:right">차변</th><th class="crc" style="text-align:right">대변</th><th>증빙</th></tr></thead><tbody>'+
         (e.lines||[]).map(function(l){
