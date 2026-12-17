@@ -175,11 +175,11 @@
 
 <header>
   <div>
-    <h1>📒 쉬운 장부</h1>
+    <h1>📒 매입매출장</h1>
     <div class="biz" id="bizLabel"></div>
   </div>
   <div class="tools">
-    <a href="journal.html"><button>📘 복식부기 분개장</button></a>
+    <a href="journal.html"><button>📘 일반분개장</button></a>
     <button id="btnBiz">⚙️ 사업자 정보</button>
   </div>
 </header>
@@ -200,19 +200,23 @@
 
   <!-- 요약 카드 -->
   <div class="cards">
-    <div class="card sales"><div class="t">매출</div><div class="v" id="sumSales">0원</div><div class="s" id="sumSalesCnt"></div></div>
-    <div class="card cost"><div class="t">비용 (매입)</div><div class="v" id="sumCost">0원</div><div class="s" id="sumCostCnt"></div></div>
-    <div class="card profit"><div class="t">이익 (매출 − 비용)</div><div class="v" id="sumProfit">0원</div><div class="s">부가세 제외 금액 기준</div></div>
+    <div class="card sales"><div class="t">매출 · 수익</div><div class="v" id="sumSales">0원</div><div class="s" id="sumSalesCnt"></div></div>
+    <div class="card cost"><div class="t">비용 (매입 + 분개장 비용)</div><div class="v" id="sumCost">0원</div><div class="s" id="sumCostCnt"></div></div>
+    <div class="card profit"><div class="t">이익 (매출 − 비용)</div><div class="v" id="sumProfit">0원</div><div class="s">부가세 제외 · 일반분개장 전표 포함</div></div>
     <div class="card vat"><div class="t">예상 부가세</div><div class="v" id="sumVat">0원</div><div class="s" id="sumVatNote"></div></div>
   </div>
 
   <!-- 입력 폼 -->
   <section class="panel">
-    <h2 id="formTitle">거래 입력</h2>
+    <h2 id="formTitle">재고 거래 입력</h2>
     <div class="type-toggle">
-      <button class="sale on" data-type="sale">💰 매출 (들어온 돈)</button>
-      <button class="buy" data-type="buy">💸 매입·비용 (나간 돈)</button>
+      <button class="sale on" data-type="sale">💰 매출 (상품·제품·반제품)</button>
+      <button class="buy" data-type="buy">📦 매입 (상품·원재료·부재료)</button>
     </div>
+    <p class="note" style="margin-top:0">
+      매입매출장에는 <b>재고 거래</b>만 입력해요. 인건비, 월세, 공과금, 카드 경비, 이자처럼 그 밖의 거래는
+      <a href="journal.html"><b>📘 일반분개장</b></a>에서 전표로 입력하세요. 일반분개장 전표도 위 요약 금액에 함께 더해져요.
+    </p>
     <div class="grid">
       <div>
         <label for="fDate">날짜</label>
@@ -267,7 +271,7 @@
     <div class="tabs" id="listTabs">
       <button data-tab="all" class="on">전체 내역</button>
       <button data-tab="sale">매출만</button>
-      <button data-tab="buy">매입·비용만</button>
+      <button data-tab="buy">매입만</button>
       <button data-tab="credit">받을 돈·줄 돈 <span class="badge" id="creditBadge">0</span></button>
     </div>
     <div id="creditSummary" class="cards" style="grid-template-columns: repeat(2, 1fr); display:none">
@@ -299,7 +303,8 @@
       <input type="file" id="restoreFile" accept=".json" style="display:none">
     </div>
     <p class="note">
-      매출·매입을 입력하면 <b>복식부기 분개장</b>에 전표가 자동으로 만들어져요 (위쪽 📘 버튼).<br>
+      매출·매입을 입력하면 <b>일반분개장</b>에 전표가 자동으로 만들어져 함께 보여요 (위쪽 📘 버튼).<br>
+      엑셀 파일에는 매입매출장 거래만 들어가요. 일반분개장 전표는 일반분개장의 CSV 버튼으로 받으세요.<br>
       입력한 내용은 지금 쓰고 계신 이 컴퓨터의 브라우저에만 저장되고 인터넷으로 보내지지 않아요.
       브라우저 기록을 지우거나 다른 컴퓨터로 옮길 때를 대비해 가끔 <b>백업 파일</b>을 받아 두세요.<br>
       이 프로그램은 기록과 정리를 돕는 도구예요. 실제 세금 신고 금액은 세무사나 홈택스에서 꼭 확인하세요.
@@ -362,13 +367,60 @@
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
   }
 
+  // ---------- 일반분개장 전표 (journal.html이 저장한 것, 읽기만 함) ----------
+  var JOURNAL_ENTRIES_KEY = "easyLedger.journal.entries";
+  var JOURNAL_ACCOUNTS_KEY = "easyLedger.journal.accounts";
+  function readList(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  // 계정 코드가 요약에서 어떤 금액인지: rev(수익) / exp(비용) / cogs(매출원가) / null(자산·부채·자본)
+  function acctKind(code, customTypes) {
+    var n = parseInt(code, 10);
+    var type = customTypes[String(code)];
+    if (type) {
+      if (type === "수익") return "rev";
+      if (type === "비용") return (n >= 451 && n <= 500) ? "cogs" : "exp";
+      return null;
+    }
+    if ((n >= 401 && n <= 430) || (n >= 901 && n <= 950)) return "rev";
+    if (n >= 451 && n <= 500) return "cogs";
+    if ((n >= 801 && n <= 900) || (n >= 951 && n <= 999)) return "exp";
+    return null;
+  }
+  // 기간 안의 일반분개장 전표를 수익·비용·부가세로 모은다
+  function journalSummary(filterFn) {
+    var customTypes = {};
+    readList(JOURNAL_ACCOUNTS_KEY).forEach(function (a) { if (a && a.code) customTypes[String(a.code)] = a.type; });
+    var out = { rev: 0, exp: 0, cogs: 0, salesVat: 0, buyVat: 0, revCnt: 0, expCnt: 0 };
+    readList(JOURNAL_ENTRIES_KEY).forEach(function (e) {
+      if (!e || !e.date || !filterFn(e)) return;
+      var hasRev = false, hasExp = false;
+      (e.lines || []).forEach(function (l) {
+        var dr = +l.dr || 0, cr = +l.cr || 0, k = acctKind(l.acct, customTypes);
+        if (k === "rev") { out.rev += cr - dr; hasRev = true; }
+        else if (k === "exp") { out.exp += dr - cr; hasExp = true; }
+        else if (k === "cogs") { out.cogs += dr - cr; }
+        // 거래에서 생긴 부가세만 센다 (신고 때 정리하는 반대쪽 금액은 빼고)
+        if (String(l.acct) === "255") out.salesVat += cr;
+        if (String(l.acct) === "135") out.buyVat += dr;
+      });
+      if (hasRev) out.revCnt++;
+      if (hasExp) out.expCnt++;
+    });
+    return out;
+  }
+
   // ---------- 분류 목록 ----------
+  // 매입매출장에는 재고 거래만 입력한다. 그 밖의 거래는 일반분개장(journal.html)에서 전표로 입력.
   var CATEGORIES = {
-    sale: ["상품매출", "제품매출", "용역·서비스매출", "임대료수입", "기타수입"],
-    buy: ["상품·원재료 구입", "인건비", "임차료(월세)", "수도·전기·가스", "통신비",
-          "소모품비", "차량유지비(주유 등)", "식대·복리후생비", "접대비", "광고선전비",
-          "운반비·택배", "수수료", "보험료", "세금·공과금", "기타비용"]
+    sale: ["상품매출", "제품매출", "반제품매출"],
+    buy: ["상품", "원재료", "부재료"]
   };
+  // 예전 버전에서 입력한 분류인지 (지금 목록에 없으면 '예전 분류'로 표시하고 그대로 계산)
+  function isLegacyCategory(type, cat) { return CATEGORIES[type].indexOf(cat) < 0; }
   var EVIDENCE = { tax: "세금계산서", card: "카드영수증", cash: "현금영수증", invoice: "계산서", none: "없음" };
   var PAY = { transfer: "계좌이체", card: "카드", cash: "현금", credit: "외상" };
   var KIND = { corp: "법인사업자", indiv: "개인사업자" };
@@ -448,13 +500,17 @@
   var formType = "sale";
   var editingId = null;
 
-  function setFormType(type) {
+  function setFormType(type, legacyCat) {
     formType = type;
     document.querySelectorAll(".type-toggle button").forEach(function (b) {
       b.classList.toggle("on", b.dataset.type === type);
     });
     var sel = $("fCategory");
-    sel.innerHTML = CATEGORIES[type].map(function (c) { return "<option>" + c + "</option>"; }).join("");
+    var opts = CATEGORIES[type].map(function (c) { return '<option value="' + c + '">' + c + "</option>"; });
+    if (legacyCat && isLegacyCategory(type, legacyCat)) {
+      opts.push('<option value="' + escapeHtml(legacyCat) + '">' + escapeHtml(legacyCat) + " (예전 분류)</option>");
+    }
+    sel.innerHTML = opts.join("");
     updateVatPreview();
   }
 
@@ -479,9 +535,10 @@
     $("fMemo").value = "";
     $("fEvidence").value = "tax";
     $("fPay").value = "transfer";
-    $("formTitle").textContent = "거래 입력";
+    $("formTitle").textContent = "재고 거래 입력";
     $("btnSave").textContent = "+ 추가하기";
     $("btnCancelEdit").style.display = "none";
+    setFormType(formType); // 수정하던 거래의 예전 분류를 목록에서 뺀다
     updateVatPreview();
   }
 
@@ -517,7 +574,7 @@
       toast("수정했어요");
     } else {
       state.entries.push(entry);
-      toast(formType === "sale" ? "매출을 추가했어요" : "매입·비용을 추가했어요");
+      toast(formType === "sale" ? "매출을 추가했어요" : "매입을 추가했어요");
     }
     save();
     resetForm();
@@ -528,7 +585,7 @@
     var e = state.entries.find(function (x) { return x.id === id; });
     if (!e) return;
     editingId = id;
-    setFormType(e.type);
+    setFormType(e.type, e.category);
     $("fDate").value = e.date;
     $("fPartner").value = e.partner;
     $("fCategory").value = e.category;
@@ -536,7 +593,7 @@
     $("fEvidence").value = e.evidence;
     $("fPay").value = e.pay;
     $("fMemo").value = e.memo;
-    $("formTitle").textContent = "거래 수정";
+    $("formTitle").textContent = "재고 거래 수정";
     $("btnSave").textContent = "수정 저장";
     $("btnCancelEdit").style.display = "";
     updateVatPreview();
@@ -591,10 +648,15 @@
         else cost += e.vat; // 공제 못 받는 부가세는 비용으로 본다
       }
     });
+    // 일반분개장 전표 더하기
+    var j = journalSummary(inPeriod);
+    sales += j.rev; cost += j.exp;
+    salesVat += j.salesVat; buyVat += j.buyVat;
     $("sumSales").textContent = won(sales);
-    $("sumSalesCnt").textContent = sCnt + "건";
+    $("sumSalesCnt").textContent = "매출 " + sCnt + "건" + (j.revCnt ? " · 분개장 " + j.revCnt + "건" : "");
     $("sumCost").textContent = won(cost);
-    $("sumCostCnt").textContent = bCnt + "건";
+    $("sumCostCnt").textContent = "매입 " + bCnt + "건" + (j.expCnt ? " · 분개장 " + j.expCnt + "건" : "") +
+      (j.cogs ? " · 매출원가 전표 " + num(j.cogs) + "원은 빼고 셈" : "");
     $("sumProfit").textContent = won(sales - cost);
 
     var taxType = b ? b.tax : "general";
@@ -664,7 +726,8 @@
           "<td>" + escapeHtml(e.date) + "</td>" +
           '<td><span class="tag ' + cls + '">' + (e.type === "sale" ? "매출" : "매입") + "</span></td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
-          "<td>" + escapeHtml(e.category) + "</td>" +
+          "<td>" + escapeHtml(e.category) +
+            (isLegacyCategory(e.type, e.category) ? ' <span class="tag" title="예전 버전에서 입력한 분류예요. 그대로 계산돼요.">예전 분류</span>' : "") + "</td>" +
           '<td class="num">' + num(e.supply) + "</td>" +
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
@@ -811,6 +874,14 @@
     x.addEventListener("click", function () { bizDraft.tax = x.dataset.v; syncChoice(); });
   });
   $("btnBizSave").addEventListener("click", saveBiz);
+
+  // 다른 탭에서 일반분개장을 고치면 요약 금액을 바로 다시 계산
+  window.addEventListener("storage", function (ev) {
+    if (ev.key === JOURNAL_ENTRIES_KEY || ev.key === JOURNAL_ACCOUNTS_KEY) render();
+    if (ev.key === STORE_KEY) { state = load(); render(); }
+  });
+  // 일반분개장에서 돌아왔을 때도 다시 계산
+  window.addEventListener("pageshow", function () { render(); });
 
   $("btnCsv").addEventListener("click", exportCsv);
   $("btnBackup").addEventListener("click", backup);

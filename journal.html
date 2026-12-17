@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>복식부기 분개장 - 쉬운 장부</title>
+<title>일반분개장 - 매입매출장</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* 레이아웃: 상단 어두운 바 + 탭, 아래 최대 1240px 작업 영역. 입력은 본문+보조 패널 2열, 좁으면 1열 */
@@ -143,9 +143,9 @@ tfoot td{font-weight:700;border-bottom:0}
 
 <header>
   <div class="wrap top">
-    <div class="brand"><b>복식부기 분개장</b><span id="brandSub"></span></div>
+    <div class="brand"><b>일반분개장</b><span id="brandSub"></span></div>
     <div class="row" style="gap:12px">
-      <a href="index.html" class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center">← 쉬운 장부</a>
+      <a href="index.html" class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center">← 매입매출장</a>
       <span id="store" class="store">저장소 연결 중</span>
       <span class="period" id="period"></span>
     </div>
@@ -205,6 +205,7 @@ tfoot td{font-weight:700;border-bottom:0}
             <div><div style="font-weight:700;color:#F0B07E">대변 (오른쪽)</div>자산 감소<br>부채 증가<br>자본 증가<br>수익 발생</div>
           </div>
           <p>차변 합계와 대변 합계가 같아야 저장됩니다. 저장한 전표는 이 페이지에 계속 남습니다.</p>
+          <p><b>재고 거래</b>(상품·제품·반제품 매출, 상품·원재료·부재료 매입)는 <a href="index.html" style="color:inherit">매입매출장</a>에서 입력하세요. 여기에는 그 밖의 거래를 입력하고, 매입매출장 거래는 자동 전표로 함께 보입니다.</p>
           <p>거래처는 줄마다 붙는 관리항목입니다. 한 번 입력한 거래처는 다음부터 자동완성으로 나오고, 거래처원장에 모입니다.</p>
         </section>
       </aside>
@@ -334,21 +335,23 @@ tfoot td{font-weight:700;border-bottom:0}
 </div>
 
 <script>
-/* ===== 이 컴퓨터 저장소 연결 (쉬운 장부와 함께 쓰기) =====
+/* ===== 이 컴퓨터 저장소 연결 (매입매출장과 함께 쓰기) =====
    원래 분개장은 Claude 화면 안의 저장소를 썼어요. 여기서는 브라우저 저장소(localStorage)를 쓰고,
-   '쉬운 장부'(index.html)에 입력한 매출·매입을 복식부기 전표로 자동으로 바꿔서 함께 보여줘요.
+   '매입매출장'(index.html)에 입력한 재고 매출·매입을 복식부기 전표로 자동으로 바꿔서 함께 보여줘요.
    외부 사이트로는 아무것도 보내지 않아요. */
 (function(){
-  var EASY_KEY = 'easyLedger.v1';           // 쉬운 장부 데이터
+  var EASY_KEY = 'easyLedger.v1';           // 매입매출장 데이터
   var J_PREFIX = 'easyLedger.journal.';     // 분개장이 직접 입력한 전표·계정
   var listeners = {};
 
   function readJSON(key, fallback){ try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch(e){ return fallback; } }
   function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
-  // ----- 쉬운 장부 거래 → 복식부기 전표 -----
-  var SALE_ACCT = { '상품매출':'401','제품매출':'404','용역·서비스매출':'411','임대료수입':'904','기타수입':'930' };
+  // ----- 매입매출장 거래 → 복식부기 전표 -----
+  var SALE_ACCT = { '상품매출':'401','제품매출':'404','반제품매출':'406','용역·서비스매출':'411','임대료수입':'904','기타수입':'930' };
+  // 재고 매입은 재고자산 계정으로. 그 아래는 예전 버전에서 입력한 분류(그대로 전표로 바꿈)
   var BUY_ACCT = {
+    '상품':'146','원재료':'153','부재료':'162',
     '상품·원재료 구입':'146','인건비':'801','임차료(월세)':'819','수도·전기·가스':'815','통신비':'814',
     '소모품비':'830','차량유지비(주유 등)':'822','식대·복리후생비':'811','접대비':'813','광고선전비':'833',
     '운반비·택배':'824','수수료':'831','보험료':'821','세금·공과금':'817','기타비용':'848'
@@ -360,7 +363,8 @@ tfoot td{font-weight:700;border-bottom:0}
   // 아직 돈이 오가지 않은 쪽(외상·카드)의 계정
   function openAcct(e){
     if (e.type === 'sale') return '108';                                   // 외상매출금 (카드 매출도 카드사에서 받을 돈)
-    return (e.pay === 'credit' && e.category === '상품·원재료 구입') ? '251' : '253'; // 외상매입금 / 미지급금
+    var stock = { '상품':1, '원재료':1, '부재료':1, '상품·원재료 구입':1 };
+    return (e.pay === 'credit' && stock[e.category]) ? '251' : '253'; // 외상매입금 / 미지급금
   }
   function payAcct(e){
     if (e.pay === 'cash') return '101';
@@ -388,15 +392,15 @@ tfoot td{font-weight:700;border-bottom:0}
         var pa = payAcct(e);
         ls.push(line(pa, 0, total, (pa === '251' || pa === '253') ? cardPartner : ''));
       }
-      out.push({ id:'auto-' + e.id, no:no(e.date), date:e.date, memo:'[쉬운 장부] ' + who + (e.memo ? ' · ' + e.memo : ''), partner:p, lines:ls, total:total, auto:true });
+      out.push({ id:'auto-' + e.id, no:no(e.date), date:e.date, memo:'[매입매출장] ' + who + (e.memo ? ' · ' + e.memo : ''), partner:p, lines:ls, total:total, auto:true });
 
-      // 외상·카드 대금을 받거나 준 경우 (쉬운 장부에서 '완료' 누른 거래)
+      // 외상 대금을 받거나 준 경우 (매입매출장에서 '완료' 누른 거래)
       if (e.pay === 'credit' && e.settled){
         var d = e.settledDate || e.date, oa = openAcct(e);
         var sl = e.type === 'sale'
           ? [ line('103', total, 0), line(oa, 0, total, p) ]
           : [ line(oa, total, 0, p), line('103', 0, total) ];
-        out.push({ id:'auto-' + e.id + '-settle', no:no(d), date:d, memo:'[쉬운 장부] ' + (p ? p + ' · ' : '') + (e.type==='sale' ? '외상 대금 받음' : '외상 대금 지급'), partner:p, lines:sl, total:total, auto:true });
+        out.push({ id:'auto-' + e.id + '-settle', no:no(d), date:d, memo:'[매입매출장] ' + (p ? p + ' · ' : '') + (e.type==='sale' ? '외상 대금 받음' : '외상 대금 지급'), partner:p, lines:sl, total:total, auto:true });
       }
     });
     return out;
@@ -441,7 +445,7 @@ tfoot td{font-weight:700;border-bottom:0}
       }
     };
   }
-  // 다른 탭에서 쉬운 장부를 고치면 바로 반영
+  // 다른 탭에서 매입매출장을 고치면 바로 반영
   window.addEventListener('storage', function(ev){
     if (ev.key === EASY_KEY || (ev.key||'').indexOf(J_PREFIX) === 0){ emit('entries'); emit('accounts'); updateBrand(); }
   });
@@ -465,12 +469,12 @@ tfoot td{font-weight:700;border-bottom:0}
     }
   };
 
-  // 상단에 쉬운 장부의 사업자 정보 표시
+  // 상단에 매입매출장의 사업자 정보 표시
   function updateBrand(){
     var b = (readJSON(EASY_KEY, {}) || {}).business, el = document.getElementById('brandSub');
     if (!el) return;
     var KIND = { corp:'법인사업자', indiv:'개인사업자' };
-    el.textContent = b ? ((b.name || '상호 미입력') + ' · ' + (KIND[b.kind] || '')) : '사업자 정보는 쉬운 장부에서 입력하세요';
+    el.textContent = b ? ((b.name || '상호 미입력') + ' · ' + (KIND[b.kind] || '')) : '사업자 정보는 매입매출장에서 입력하세요';
   }
   document.addEventListener('DOMContentLoaded', updateBrand);
 })();
@@ -489,11 +493,11 @@ tfoot td{font-weight:700;border-bottom:0}
   var BASE = [
     ['101','현금','자산','유동자산 > 당좌자산'],['103','보통예금','자산','유동자산 > 당좌자산'],['108','외상매출금','자산','유동자산 > 당좌자산'],
     ['110','받을어음','자산','유동자산 > 당좌자산'],['120','미수금','자산','유동자산 > 당좌자산'],['131','선급금','자산','유동자산 > 당좌자산'],
-    ['135','부가세대급금','자산','유동자산 > 당좌자산'],['146','상품','자산','유동자산 > 재고자산'],
+    ['135','부가세대급금','자산','유동자산 > 당좌자산'],['146','상품','자산','유동자산 > 재고자산'],['153','원재료','자산','유동자산 > 재고자산'],['162','부재료','자산','유동자산 > 재고자산'],
     ['208','차량운반구','자산','비유동자산 > 유형자산'],['212','비품','자산','비유동자산 > 유형자산'],
     ['251','외상매입금','부채','유동부채'],['253','미지급금','부채','유동부채'],['254','예수금','부채','유동부채'],['255','부가세예수금','부채','유동부채'],['260','단기차입금','부채','유동부채'],
     ['331','자본금','자본','자본금'],['338','인출금','자본','자본금'],
-    ['401','상품매출','수익','매출액'],['404','제품매출','수익','매출액'],['411','용역매출','수익','매출액'],['901','이자수익','수익','영업외수익'],['904','임대료수입','수익','영업외수익'],['930','잡이익','수익','영업외수익'],
+    ['401','상품매출','수익','매출액'],['404','제품매출','수익','매출액'],['406','반제품매출','수익','매출액'],['411','용역매출','수익','매출액'],['901','이자수익','수익','영업외수익'],['904','임대료수입','수익','영업외수익'],['930','잡이익','수익','영업외수익'],
     ['451','상품매출원가','비용','매출원가'],['801','급여','비용','판매비와관리비'],['811','복리후생비','비용','판매비와관리비'],['812','여비교통비','비용','판매비와관리비'],['813','접대비','비용','판매비와관리비'],
     ['814','통신비','비용','판매비와관리비'],['815','수도광열비','비용','판매비와관리비'],['817','세금과공과','비용','판매비와관리비'],['819','임차료','비용','판매비와관리비'],['821','보험료','비용','판매비와관리비'],
     ['822','차량유지비','비용','판매비와관리비'],['824','운반비','비용','판매비와관리비'],['830','소모품비','비용','판매비와관리비'],['831','지급수수료','비용','판매비와관리비'],['833','광고선전비','비용','판매비와관리비'],['848','잡비','비용','판매비와관리비']
@@ -523,10 +527,10 @@ tfoot td{font-weight:700;border-bottom:0}
   }
   rebuildAccts();
   var TPLS = [
-    {name:'현금 매출 (부가세 포함)', desc:'현금 / 상품매출 + 부가세예수금', lines:[['101','dr'],['401','cr'],['255','cr']]},
-    {name:'외상 매출', desc:'외상매출금 / 상품매출 + 부가세예수금', lines:[['108','dr'],['401','cr'],['255','cr']]},
-    {name:'상품 외상 매입', desc:'상품 + 부가세대급금 / 외상매입금', lines:[['146','dr'],['135','dr'],['251','cr']]},
+    // 재고 매출·매입은 매입매출장에서 입력하므로 여기에는 그 밖의 거래만 둔다
+    {name:'임차료 이체 (세금계산서)', desc:'임차료 + 부가세대급금 / 보통예금', lines:[['819','dr'],['135','dr'],['103','cr']]},
     {name:'임차료 이체', desc:'임차료 / 보통예금', lines:[['819','dr'],['103','cr']]},
+    {name:'이자 받음', desc:'보통예금 / 이자수익', lines:[['103','dr'],['901','cr']]},
     {name:'급여 지급 (원천징수)', desc:'급여 / 예수금 + 보통예금', lines:[['801','dr'],['254','cr'],['103','cr']]},
     {name:'카드로 경비 결제', desc:'소모품비 / 미지급금', lines:[['830','dr'],['253','cr']]}
   ];
@@ -890,7 +894,7 @@ tfoot td{font-weight:700;border-bottom:0}
         '<span class="mono muted" style="font-size:13px">'+esc(e.date)+'</span>'+
         '<span style="font-weight:600">'+esc(e.memo)+'</span>'+
         '</div><div class="row" style="gap:8px">'+
-        (e.auto ? '<span class="muted" style="font-size:13px">쉬운 장부에서 자동 생성 · 고치려면 쉬운 장부에서</span>' : confirm ? '<span class="muted" style="font-size:13px">이 전표를 삭제할까요?</span><button type="button" class="btn sm danger" data-del="'+esc(e.id)+'">삭제</button><button type="button" class="btn sm" data-cancel="1">취소</button>'
+        (e.auto ? '<span class="muted" style="font-size:13px">매입매출장에서 자동 생성 · 고치려면 매입매출장에서</span>' : confirm ? '<span class="muted" style="font-size:13px">이 전표를 삭제할까요?</span><button type="button" class="btn sm danger" data-del="'+esc(e.id)+'">삭제</button><button type="button" class="btn sm" data-cancel="1">취소</button>'
                  : '<button type="button" class="btn sm" data-ask="'+esc(e.id)+'">삭제</button>')+
         '</div></div><div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>계정과목</th><th>거래처</th><th class="drc" style="text-align:right">차변</th><th class="crc" style="text-align:right">대변</th><th>증빙</th></tr></thead><tbody>'+
         (e.lines||[]).map(function(l){
