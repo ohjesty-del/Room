@@ -177,7 +177,7 @@
   .lv-sum div { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
   .lv-sum .t { font-size: 13px; color: var(--muted); }
   .lv-sum .v { font-size: 18px; font-weight: 700; }
-  #lvTable td.no { color: var(--muted); }
+  td.code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 14px; color: var(--muted); }
   #lvTable tfoot td { font-weight: 700; background: #fafbfc; border-top: 2px solid var(--line); }
 
   @media print {
@@ -323,7 +323,7 @@
       <table>
         <thead>
           <tr>
-            <th>날짜</th><th>구분</th><th>거래처</th><th>분류</th>
+            <th>채번코드</th><th>날짜</th><th>구분</th><th>거래처</th><th>분류</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
             <th>증빙</th><th>결제</th><th>메모</th><th></th>
           </tr>
@@ -394,7 +394,7 @@
       <table id="lvTable">
         <thead>
           <tr>
-            <th class="num">번호</th><th>날짜</th><th>거래처</th><th>분류</th>
+            <th>채번코드</th><th>날짜</th><th>거래처</th><th>분류</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
             <th>증빙</th><th>결제</th><th>메모</th><th class="lv-act"></th>
           </tr>
@@ -453,13 +453,63 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         var data = JSON.parse(raw);
-        if (data && Array.isArray(data.entries)) return data;
+        if (data && Array.isArray(data.entries)) {
+          // 채번코드가 없는 예전 거래에 번호를 붙이고 바로 저장
+          if (assignMissingCodes(data)) localStorage.setItem(STORE_KEY, JSON.stringify(data));
+          return data;
+        }
       }
     } catch (e) { /* 저장된 값이 깨졌으면 새로 시작 */ }
-    return { business: null, entries: [] };
+    return { business: null, entries: [], seq: {} };
   }
   function save() {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  // ---------- 채번 (매출/매입-연-월-순번) ----------
+  // 예: 매출-2026-12-001. 순번은 매출·매입마다, 달마다 1번부터 매겨요.
+  // 한 번 붙인 번호는 바꾸지 않고, 지운 거래의 번호도 다시 쓰지 않아요 (빠진 번호 = 지운 거래).
+  // data.seq["sale-2026-12"] = 그 달에 마지막으로 준 순번
+  function seqKey(type, date) { return type + "-" + String(date).slice(0, 7); }
+  function makeCode(type, date, n) {
+    var s = String(n);
+    while (s.length < 3) s = "0" + s;
+    return (type === "sale" ? "매출" : "매입") + "-" + String(date).slice(0, 7) + "-" + s;
+  }
+  // 채번코드가 이 거래의 구분·연월과 맞으면 순번을, 아니면 0을 돌려준다
+  function codeSeq(e) {
+    var m = /^(매출|매입)-(\d{4}-\d{2})-(\d+)$/.exec(e.code || "");
+    if (!m) return 0;
+    if (m[1] !== (e.type === "sale" ? "매출" : "매입") || m[2] !== String(e.date).slice(0, 7)) return 0;
+    return parseInt(m[3], 10);
+  }
+  function nextCode(data, type, date) {
+    var k = seqKey(type, date);
+    data.seq[k] = (data.seq[k] || 0) + 1;
+    return makeCode(type, date, data.seq[k]);
+  }
+  // 번호가 없거나 맞지 않는 거래에 날짜 순으로 새 번호를 붙인다. 바뀐 게 있으면 true
+  function assignMissingCodes(data) {
+    if (!data.seq || typeof data.seq !== "object") data.seq = {};
+    var used = {}, changed = false;
+    data.entries.forEach(function (e) {
+      var n = codeSeq(e);
+      if (!n) return;
+      var k = seqKey(e.type, e.date);
+      if (used[e.code]) { e.code = ""; return; } // 같은 번호가 두 번 있으면 뒤의 것을 새로 매김
+      used[e.code] = 1;
+      if ((data.seq[k] || 0) < n) { data.seq[k] = n; changed = true; }
+    });
+    data.entries.map(function (e, i) { return { e: e, i: i }; })
+      .filter(function (x) { return x.e.date && !codeSeq(x.e); })
+      .sort(function (a, b) { return a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : a.i - b.i; })
+      .forEach(function (x) { x.e.code = nextCode(data, x.e.type, x.e.date); changed = true; });
+    return changed;
+  }
+  // 리스트 정렬: 날짜 순, 같은 날이면 채번 순
+  function byDateCode(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return codeSeq(a) - codeSeq(b);
   }
 
   // ---------- 일반분개장 전표 (journal.html이 저장한 것, 읽기만 함) ----------
@@ -680,15 +730,21 @@
     if (editingId) {
       var i = state.entries.findIndex(function (e) { return e.id === editingId; });
       if (i >= 0) {
+        var old = state.entries[i];
         // 외상이 아니면 '완료' 상태는 의미가 없으므로, 외상일 때만 이전 상태를 유지
-        entry.settled = entry.pay === "credit" ? state.entries[i].settled : false;
-        entry.settledDate = entry.settled ? state.entries[i].settledDate : null;
+        entry.settled = entry.pay === "credit" ? old.settled : false;
+        entry.settledDate = entry.settled ? old.settledDate : null;
+        // 구분(매출/매입)이나 연월이 그대로면 채번코드도 그대로, 바뀌면 새 번호
+        entry.code = old.code;
+        var moved = !codeSeq(entry);
+        if (moved) entry.code = nextCode(state, entry.type, entry.date);
         state.entries[i] = entry;
+        toast(moved ? "수정했어요 · 새 채번코드 " + entry.code : "수정했어요");
       }
-      toast("수정했어요");
     } else {
+      entry.code = nextCode(state, entry.type, entry.date);
       state.entries.push(entry);
-      toast(formType === "sale" ? "매출을 추가했어요" : "매입을 추가했어요");
+      toast((formType === "sale" ? "매출을 추가했어요 · " : "매입을 추가했어요 · ") + entry.code);
     }
     save();
     resetForm();
@@ -709,7 +765,7 @@
     $("fEvidence").value = e.evidence;
     $("fPay").value = e.pay;
     $("fMemo").value = e.memo;
-    $("formTitle").textContent = "재고 거래 수정";
+    $("formTitle").textContent = "재고 거래 수정 · " + (e.code || "");
     $("btnSave").textContent = "수정 저장";
     $("btnCancelEdit").style.display = "";
     updateVatPreview();
@@ -819,11 +875,11 @@
       $("listNote").textContent = periodText() + " 내역 " + rows.length + "건";
     }
 
-    rows.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    rows.sort(function (a, b) { return byDateCode(b, a); }); // 최근 것이 위로
 
     var tbody = $("rows");
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="11" class="empty">' +
+      tbody.innerHTML = '<tr><td colspan="12" class="empty">' +
         (listTab === "credit" ? "외상 거래가 없어요." : "이 기간에는 아직 거래가 없어요. 위에서 첫 거래를 입력해 보세요!") +
         "</td></tr>";
     } else {
@@ -839,6 +895,7 @@
           ? '<button class="small" data-act="settle" data-id="' + e.id + '">' + (e.settled ? "되돌리기" : "완료") + "</button> "
           : "";
         return "<tr>" +
+          '<td class="code">' + escapeHtml(e.code || "") + "</td>" +
           "<td>" + escapeHtml(e.date) + "</td>" +
           '<td><span class="tag ' + cls + '">' + (e.type === "sale" ? "매출" : "매입") + "</span></td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
@@ -898,7 +955,7 @@
       else if (pay && e.pay !== pay) return false;
       if (q && ((e.partner || "") + " " + (e.memo || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
-    }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    }).sort(byDateCode);
   }
 
   function renderListView() {
@@ -946,7 +1003,7 @@
             : '<span class="tag credit">외상</span>';
         }
         return "<tr>" +
-          '<td class="num no">' + (i + 1) + "</td>" +
+          '<td class="code">' + escapeHtml(e.code || "") + "</td>" +
           "<td>" + escapeHtml(e.date) + "</td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
           "<td>" + escapeHtml(e.category) +
@@ -966,7 +1023,7 @@
     }
     var all = state.entries.filter(function (e) { return e.type === view && inPeriod(e); }).length;
     $("lvNote").textContent = rows.length === all
-      ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 날짜가 빠른 순으로 보여요."
+      ? "한 줄이 " + (isSale ? "매출" : "매입") + " 한 건이에요. 날짜가 빠른 순으로 보여요. 채번코드는 입력한 순서대로 달마다 001번부터 붙고, 지운 거래의 번호는 다시 쓰지 않아요."
       : "검색 조건에 맞는 " + rows.length + "건을 보여요 (이 기간 전체 " + all + "건).";
   }
 
@@ -974,13 +1031,13 @@
     var rows = listViewRows();
     if (!rows.length) { toast("내보낼 거래가 없어요"); return; }
     var isSale = view === "sale";
-    var head = ["번호", "날짜", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "날짜", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     var sup = 0, vat = 0, tot = 0;
-    rows.forEach(function (e, i) {
+    rows.forEach(function (e) {
       sup += e.supply; vat += e.vat; tot += e.total;
       lines.push([
-        i + 1, e.date, e.partner, e.category, e.supply, e.vat, e.total,
+        e.code, e.date, e.partner, e.category, e.supply, e.vat, e.total,
         EVIDENCE[e.evidence], PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });
@@ -1031,13 +1088,13 @@
     return s;
   }
   function exportCsv() {
-    var rows = state.entries.filter(inPeriod).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var rows = state.entries.filter(inPeriod).sort(byDateCode);
     if (!rows.length) { toast("이 기간에는 내보낼 거래가 없어요"); return; }
-    var head = ["날짜", "구분", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "날짜", "구분", "거래처", "분류", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     rows.forEach(function (e) {
       lines.push([
-        e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
+        e.code, e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
         e.supply, e.vat, e.total, EVIDENCE[e.evidence], PAY[e.pay],
         e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
@@ -1057,13 +1114,14 @@
         var data = JSON.parse(reader.result);
         if (!data || !Array.isArray(data.entries)) throw new Error("bad");
         if (!confirm("백업 파일의 거래 " + data.entries.length + "건으로 지금 내용을 바꿀까요?\n지금 입력된 내용은 사라져요.")) return;
-        state = { business: data.business || null, entries: data.entries };
+        state = { business: data.business || null, entries: data.entries, seq: data.seq || {} };
+        assignMissingCodes(state);
         save();
         resetForm();
         render();
         toast("백업을 불러왔어요");
       } catch (e) {
-        alert("백업 파일을 읽지 못했어요. '쉬운 장부'에서 받은 백업 파일인지 확인해 주세요.");
+        alert("백업 파일을 읽지 못했어요. '매입매출장'에서 받은 백업 파일인지 확인해 주세요.");
       }
     };
     reader.readAsText(file);
