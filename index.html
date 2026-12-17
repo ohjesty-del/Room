@@ -133,6 +133,7 @@
   .tag.buy { background: var(--red-soft); color: var(--red); }
   .tag.credit { background: var(--orange-soft); color: var(--orange); }
   .tag.pending { background: #fff3e0; color: #c46a00; }
+  .muted-dash { color: #b8c0c8; }
   .amt-sale { color: var(--blue); font-weight: 600; }
   .amt-buy { color: var(--red); font-weight: 600; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
@@ -247,7 +248,7 @@
     </p>
     <div class="grid">
       <div>
-        <label for="fDate">날짜</label>
+        <label for="fDate">거래일 (입고일·출고일)</label>
         <input type="date" id="fDate">
       </div>
       <div>
@@ -282,6 +283,10 @@
           <option value="invoice">계산서 (면세)</option>
           <option value="none">증빙 없음</option>
         </select>
+      </div>
+      <div id="invDateWrap">
+        <label for="fInvDate" id="invDateLabel">세금계산서 작성일자</label>
+        <input type="date" id="fInvDate">
       </div>
       <div id="taxInvWrap">
         <label for="fTaxInv" id="taxInvLabel" title="발행해야 매출·매입이 돼요. 미발행은 재고수불(입고·출고)에만 잡혀요.">세금계산서 발행</label>
@@ -335,7 +340,7 @@
       <table>
         <thead>
           <tr>
-            <th>채번코드</th><th>날짜</th><th>구분</th><th>거래처</th><th>분류</th>
+            <th>채번코드</th><th>거래일</th><th>작성일자</th><th>구분</th><th>거래처</th><th>분류</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
             <th>증빙</th><th>결제</th><th>메모</th><th></th>
           </tr>
@@ -413,7 +418,7 @@
       <table id="lvTable">
         <thead>
           <tr>
-            <th>채번코드</th><th>날짜</th><th>거래처</th><th>분류</th><th>품목명</th><th class="num">수량</th>
+            <th>채번코드</th><th>거래일</th><th>작성일자</th><th>거래처</th><th>분류</th><th>품목명</th><th class="num">수량</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
             <th>증빙</th><th>결제</th><th>메모</th><th class="lv-act"></th>
           </tr>
@@ -599,13 +604,22 @@
   // 세금계산서·계산서 발행 여부: 발행해야 매출·매입이 돼요. 미발행은 입고·출고(재고수불)만 잡혀요.
   function hasInvoice(ev) { return ev === "tax" || ev === "invoice"; }
   function isPending(e) { return LedgerSync.isPendingInvoice(e); }
-  function evText(e) { return EVIDENCE[e.evidence] + (hasInvoice(e.evidence) ? (isPending(e) ? " 미발행" : " 발행") : ""); }
-  function evCell(e) {
-    return escapeHtml(EVIDENCE[e.evidence]) + (isPending(e) ? ' <span class="tag pending" title="세금계산서를 발행하면 매출·매입으로 잡혀요">미발행</span>' : "");
+  function evText(e) { return EVIDENCE[e.evidence]; }
+  function evCell(e) { return escapeHtml(EVIDENCE[e.evidence]); }
+  // 매출·매입으로 잡히는 날 = 세금계산서(계산서) 작성일자. 세금계산서가 아닌 증빙은 거래일. 미발행은 거래일로 보여줘요.
+  function acctDate(e) { return LedgerSync.bookDate(e) || e.date; }
+  function invDateCell(e) {
+    if (!hasInvoice(e.evidence)) return '<span class="muted-dash">-</span>';
+    if (isPending(e)) return '<span class="tag pending" title="세금계산서를 발행하면 매출·매입으로 잡혀요">미발행</span>';
+    return escapeHtml(e.invDate || e.date);
   }
+  var invDateTouched = false;
   function syncTaxInv() {
     var ev = $("fEvidence").value;
     $("taxInvWrap").style.display = hasInvoice(ev) ? "" : "none";
+    $("invDateWrap").style.display = hasInvoice(ev) && $("fTaxInv").value === "issued" ? "" : "none";
+    $("invDateLabel").textContent = (ev === "invoice" ? "계산서" : "세금계산서") + " 작성일자";
+    if (!invDateTouched || !$("fInvDate").value) $("fInvDate").value = $("fDate").value;
     $("taxInvLabel").textContent = (ev === "invoice" ? "계산서" : "세금계산서") + " 발행";
   }
   var PAY = { transfer: "계좌이체", card: "카드", cash: "현금", credit: "외상" };
@@ -660,9 +674,10 @@
   var bar = LedgerSync.periodBar($("periodBar"), { mode: "month", onChange: function () { render(); } });
   function periodRange() { return bar.range(); }
   function periodText() { return bar.text(); }
+  // 기간에 넣는 날: 세금계산서 작성일자 (미발행·다른 증빙은 거래일)
   function inPeriod(e) {
-    var r = periodRange();
-    return e.date >= r.from && e.date <= r.to;
+    var r = periodRange(), d = acctDate(e);
+    return d >= r.from && d <= r.to;
   }
 
   // ---------- 입력 폼 ----------
@@ -727,6 +742,7 @@
     $("fMemo").value = "";
     $("fEvidence").value = "tax";
     $("fTaxInv").value = "issued";
+    invDateTouched = false; $("fInvDate").value = "";
     syncTaxInv();
     $("fPay").value = "transfer";
     $("formTitle").textContent = "재고 거래 입력";
@@ -761,7 +777,13 @@
       memo: $("fMemo").value.trim(),
       settled: false
     };
-    if (hasInvoice(ev)) entry.taxInv = $("fTaxInv").value; // "issued" 발행 / "pending" 미발행
+    if (hasInvoice(ev)) {
+      entry.taxInv = $("fTaxInv").value; // "issued" 발행 / "pending" 미발행
+      if (entry.taxInv === "issued") {
+        entry.invDate = $("fInvDate").value; // 세금계산서 작성일자 (매출·매입·부가세 기준일)
+        if (!entry.invDate) { toast("세금계산서 작성일자를 넣어 주세요"); $("fInvDate").focus(); return; }
+      }
+    }
     if (editingId) {
       var i = state.entries.findIndex(function (e) { return e.id === editingId; });
       if (i >= 0) {
@@ -804,6 +826,8 @@
     $("fVat").value = num(e.vat);
     $("fEvidence").value = e.evidence;
     $("fTaxInv").value = isPending(e) ? "pending" : "issued";
+    $("fInvDate").value = e.invDate || e.date;
+    invDateTouched = !!e.invDate && e.invDate !== e.date;
     syncTaxInv();
     $("fPay").value = e.pay;
     $("fMemo").value = e.memo;
@@ -915,7 +939,7 @@
 
     var tbody = $("rows");
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="12" class="empty">' +
+      tbody.innerHTML = '<tr><td colspan="13" class="empty">' +
         (listTab === "credit" ? "외상 거래가 없어요." : "이 기간에는 아직 거래가 없어요. 위에서 첫 거래를 입력해 보세요!") +
         "</td></tr>";
     } else {
@@ -933,6 +957,7 @@
         return "<tr>" +
           '<td class="code">' + escapeHtml(e.code || "") + "</td>" +
           "<td>" + escapeHtml(e.date) + "</td>" +
+          "<td>" + invDateCell(e) + "</td>" +
           '<td><span class="tag ' + cls + '">' + (e.type === "sale" ? "매출" : "매입") + "</span></td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
           "<td>" + escapeHtml(e.category) +
@@ -1038,7 +1063,7 @@
 
     var cls = isSale ? "sale" : "buy";
     if (!rows.length) {
-      $("lvRows").innerHTML = '<tr><td colspan="13" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
+      $("lvRows").innerHTML = '<tr><td colspan="14" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
       $("lvFoot").innerHTML = "";
     } else {
       $("lvRows").innerHTML = rows.map(function (e, i) {
@@ -1051,6 +1076,7 @@
         return "<tr>" +
           '<td class="code">' + escapeHtml(e.code || "") + "</td>" +
           "<td>" + escapeHtml(e.date) + "</td>" +
+          "<td>" + invDateCell(e) + "</td>" +
           "<td>" + escapeHtml(e.partner || "-") + "</td>" +
           "<td>" + escapeHtml(e.category) +
             (isLegacyCategory(e.type, e.category) ? ' <span class="tag">예전 분류</span>' : "") + "</td>" +
@@ -1065,7 +1091,7 @@
           '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
           "</tr>";
       }).join("");
-      $("lvFoot").innerHTML = '<tr><td colspan="6">합계' + (rows.some(isPending) ? " (미발행 제외)" : "") + "</td>" +
+      $("lvFoot").innerHTML = '<tr><td colspan="7">합계' + (rows.some(isPending) ? " (미발행 제외)" : "") + "</td>" +
         '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
         '<td colspan="4"></td></tr>';
     }
@@ -1079,17 +1105,17 @@
     var rows = listViewRows();
     if (!rows.length) { toast("내보낼 거래가 없어요"); return; }
     var isSale = view === "sale";
-    var head = ["채번코드", "날짜", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "거래일", "작성일자", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     var sup = 0, vat = 0, tot = 0;
     rows.forEach(function (e) {
       if (!isPending(e)) { sup += e.supply; vat += e.vat; tot += e.total; }
       lines.push([
-        e.code, e.date, e.partner, e.category, e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total,
+        e.code, e.date, hasInvoice(e.evidence) ? (isPending(e) ? "미발행" : (e.invDate || e.date)) : "", e.partner, e.category, e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total,
         evText(e), PAY[e.pay], e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
     });
-    lines.push(["", "합계", "", "", "", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
+    lines.push(["", "합계", "", "", "", "", "", "", sup, vat, tot, "", "", "", ""].map(csvCell).join(","));
     var name = (isSale ? "매출리스트_" : "매입리스트_") + periodText().replace(/\s/g, "");
     download(name + ".csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
     toast("엑셀 파일을 받았어요");
@@ -1138,11 +1164,11 @@
   function exportCsv() {
     var rows = state.entries.filter(inPeriod).sort(byDateCode);
     if (!rows.length) { toast("이 기간에는 내보낼 거래가 없어요"); return; }
-    var head = ["채번코드", "날짜", "구분", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
+    var head = ["채번코드", "거래일", "작성일자", "구분", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "증빙", "결제방법", "외상상태", "메모"];
     var lines = [head.join(",")];
     rows.forEach(function (e) {
       lines.push([
-        e.code, e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
+        e.code, e.date, hasInvoice(e.evidence) ? (isPending(e) ? "미발행" : (e.invDate || e.date)) : "", e.type === "sale" ? "매출" : "매입", e.partner, e.category,
         e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, evText(e), PAY[e.pay],
         e.pay === "credit" ? (e.settled ? "완료" : "미완료") : "", e.memo
       ].map(csvCell).join(","));
@@ -1186,6 +1212,10 @@
     fillAutoVat();
   });
   $("fEvidence").addEventListener("change", function () { syncTaxInv(); fillAutoVat(); });
+  $("fTaxInv").addEventListener("change", syncTaxInv);
+  $("fInvDate").addEventListener("change", function () { invDateTouched = true; });
+  // 작성일자를 따로 고치지 않았으면 거래일을 따라가요
+  $("fDate").addEventListener("change", function () { if (!invDateTouched) $("fInvDate").value = $("fDate").value; });
   // 부가세액은 직접 고칠 수 있다
   $("fVat").addEventListener("input", function () {
     var n = parseAmount(this.value);

@@ -114,7 +114,7 @@
   <section class="panel">
     <h2 id="detailTitle">취합 내역</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>출처</th><th>번호</th><th>일자</th><th>구분</th><th>거래처·적요</th><th>증빙</th>
+      <thead><tr><th>출처</th><th>번호</th><th title="매입매출장은 세금계산서 작성일자, 일반분개장은 전표 일자">일자 (작성일자)</th><th>구분</th><th>거래처·적요</th><th>증빙</th>
         <th class="num">공급가액</th><th class="num">세액</th><th></th></tr></thead>
       <tbody id="detailRows"></tbody>
     </table></div>
@@ -214,8 +214,9 @@
     var r = range();
     var rows = [];
     easy.entries.forEach(function (e) {
-      if (!e.date || e.date < r.from || e.date > r.to) return;
-      if (LedgerSync.isPendingInvoice(e)) return; // 세금계산서 미발행은 아직 매출·매입이 아님
+      // 부가세는 세금계산서 작성일자 기준 (그 밖의 증빙은 거래일). 미발행은 아직 매출·매입이 아니라 빠져요.
+      var bd = LedgerSync.bookDate(e);
+      if (!bd || bd < r.from || bd > r.to) return;
       var supply = +e.supply || 0, vat = +e.vat || 0;
       var group;
       if (e.type === "sale") {
@@ -223,7 +224,7 @@
       } else {
         group = e.evidence === "tax" ? "i_tax" : (e.evidence === "card" || e.evidence === "cash") ? "i_card" : e.evidence === "invoice" ? "i_exempt" : "i_no";
       }
-      rows.push({ src: "매입매출장", no: e.code || "", date: e.date, side: e.type === "sale" ? "out" : "in", group: group,
+      rows.push({ src: "매입매출장", no: e.code || "", date: bd, side: e.type === "sale" ? "out" : "in", group: group,
         who: (e.partner ? e.partner + " · " : "") + (e.category || ""), ev: EVIDENCE[e.evidence] || "", supply: supply, vat: vat,
         href: LedgerSync.editUrl(e.id) });
     });

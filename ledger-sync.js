@@ -270,6 +270,12 @@
     // 매입매출장 거래가 '세금계산서(계산서) 미발행'인지. 미발행이면 입고·출고(재고수불)만 잡히고
     // 매출·매입(요약·부가세·일반분개장 자동 전표·원가 집계)에는 들어가지 않아요. 발행하면 매출·매입이 돼요.
     isPendingInvoice: function (e) { return !!e && e.taxInv === "pending" && (e.evidence === "tax" || e.evidence === "invoice"); },
+    // 매출·매입으로 잡히는 날(회계 기준일). 거래일(e.date)은 입고일·출고일이에요.
+    //   세금계산서·계산서 발행 → 작성일자(e.invDate, 없으면 거래일) / 그 밖의 증빙 → 거래일 / 미발행 → "" (아직 매출·매입 아님)
+    bookDate: function (e) {
+      if (!e || window.LedgerSync.isPendingInvoice(e)) return "";
+      return ((e.evidence === "tax" || e.evidence === "invoice") && e.invDate) ? e.invDate : (e.date || "");
+    },
     // 공통 기간 선택 막대 (월별·분기별·연간 + 기간 직접 입력)
     periodBar: periodBar,
     // 기간 직접 입력 줄만 (기간 버튼이 따로 있는 화면용)
