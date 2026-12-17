@@ -440,6 +440,8 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
+<script src="ledger-sync.js"></script>
 <script>
 (function () {
   "use strict";
@@ -464,6 +466,7 @@
   }
   function save() {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    if (window.LedgerSync) LedgerSync.markSeen();
   }
 
   // ---------- 채번 (매출/매입-연-월-순번) ----------
@@ -747,6 +750,8 @@
         if (moved) entry.code = nextCode(state, entry.type, entry.date);
         state.entries[i] = entry;
         toast(moved ? "수정했어요 · 새 채번코드 " + entry.code : "수정했어요");
+      } else {
+        toast("이 거래는 다른 화면에서 지워져서 저장하지 못했어요");
       }
     } else {
       entry.code = nextCode(state, entry.type, entry.date);
@@ -1205,13 +1210,32 @@
   });
   $("btnBizSave").addEventListener("click", saveBiz);
 
-  // 다른 탭에서 일반분개장을 고치면 요약 금액을 바로 다시 계산
-  window.addEventListener("storage", function (ev) {
-    if (ev.key === JOURNAL_ENTRIES_KEY || ev.key === JOURNAL_ACCOUNTS_KEY) render();
-    if (ev.key === STORE_KEY) { state = load(); render(); }
-  });
-  // 일반분개장에서 돌아왔을 때도 다시 계산
-  window.addEventListener("pageshow", function () { render(); });
+  // ---------- 다른 화면과 연동 (ledger-sync.js) ----------
+  // 어느 화면에서든 데이터가 바뀌면 원본을 다시 읽어서 요약·목록·리스트를 모두 다시 그린다
+  if (window.LedgerSync) {
+    LedgerSync.onChange(function (keys) {
+      if (keys.indexOf(STORE_KEY) >= 0) {
+        state = load();
+        if (editingId && !state.entries.some(function (x) { return x.id === editingId; })) {
+          resetForm();
+          toast("고치던 거래가 다른 화면에서 지워졌어요");
+        }
+        if ($("bizModal").classList.contains("show") === false && !state.business) openBiz();
+      }
+      render();
+    });
+  }
+
+  // 다른 화면에서 'index.html#edit=거래ID'로 오면 그 거래를 바로 수정 화면으로 연다
+  function openFromHash() {
+    var m = /^#edit=(.+)$/.exec(location.hash);
+    if (!m) return;
+    var id = decodeURIComponent(m[1]);
+    history.replaceState(null, "", location.pathname + location.search);
+    if (state.entries.some(function (x) { return x.id === id; })) { setView("main"); startEdit(id); }
+    else toast("그 거래를 찾지 못했어요. 이미 지워졌을 수 있어요");
+  }
+  window.addEventListener("hashchange", openFromHash);
 
   $("btnCsv").addEventListener("click", exportCsv);
   $("btnBackup").addEventListener("click", backup);
@@ -1226,6 +1250,7 @@
   setFormType("sale");
   render();
   if (!state.business) openBiz();
+  openFromHash();
 })();
 </script>
 </body>
