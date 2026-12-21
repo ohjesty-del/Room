@@ -1015,10 +1015,12 @@
     }).join("");
 
     // 거래처 자동완성
-    var partners = {};
-    state.entries.forEach(function (e) { if (e.partner) partners[e.partner] = 1; });
+    // 🤝 거래처 관리에 등록한 거래처(원본 easyLedger.partners)를 먼저, 그다음 예전에 적은 거래처 이름
+    var partners = {}, reg = LedgerSync.read(LedgerSync.KEYS.partners, null), regList = (reg && Array.isArray(reg.items)) ? reg.items : [];
+    regList.forEach(function (p) { if (p.name) partners[p.name] = p.code + (p.status === "close" ? " · 폐업" : p.status === "rest" ? " · 휴업" : ""); });
+    state.entries.forEach(function (e) { if (e.partner && !(e.partner in partners)) partners[e.partner] = ""; });
     $("partnerList").innerHTML = Object.keys(partners).sort().map(function (p) {
-      return '<option value="' + escapeHtml(p) + '">';
+      return '<option value="' + escapeHtml(p) + '"' + (partners[p] ? ' label="' + escapeHtml(partners[p]) + '"' : "") + ">";
     }).join("");
   }
 

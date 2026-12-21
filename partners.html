@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>거래처 관리 - 사업자 회계</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
+    --blue: #1d64d8; --blue-soft: #e8f0fd; --red: #d64545; --red-soft: #fdecec;
+    --green: #1f8a4c; --green-soft: #e6f6ec; --orange: #c46a00; --orange-soft: #fff3e0; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .biz { color: var(--muted); font-size: 15px; }
+  main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  button, input, select { font: inherit; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: #eef2f6; }
+  button.small { padding: 4px 10px; font-size: 14px; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+  button.primary:hover { background: #1652b5; }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { padding: 8px 10px; border: 1px solid #cbd2d9; border-radius: 8px; background: #fff; width: 100%; }
+  input[readonly], input:disabled { background: #f3f5f7; color: #333; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  label .req { color: var(--red); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 20px; }
+  .panel h2 { font-size: 18px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .panel h3 { font-size: 15px; margin: 16px 0 8px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+  /* 왼쪽 등록 화면 + 오른쪽 거래처 리스트 */
+  .layout { display: grid; grid-template-columns: 420px 1fr; gap: 20px; align-items: start; }
+  .layout > .panel { margin-bottom: 0; min-width: 0; }
+  #formPanel { position: sticky; top: 10px; }
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .fgrid .wide { grid-column: 1 / -1; }
+  .radio { display: flex; gap: 6px; }
+  .radio button { flex: 1; padding: 7px 8px; font-size: 14px; }
+  .radio button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .inline { display: flex; gap: 6px; }
+  .inline input { flex: 1; }
+  .inline button { white-space: nowrap; padding: 7px 10px; font-size: 14px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .hint.err { color: var(--red); }
+  .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .msg { font-size: 14px; color: var(--green); flex: 1 1 100%; }
+  .msg:empty { display: none; }
+  .msg.err { color: var(--red); }
+  .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .filters input { flex: 1; min-width: 200px; }
+  .filters select { width: auto; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; background: #fafbfc; }
+  td.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); }
+  td.mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  td.addr { white-space: normal; min-width: 180px; max-width: 260px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #f7fafd; }
+  tr.editing td { background: #fff8e6 !important; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .tag.ok { background: var(--green-soft); color: var(--green); }
+  .tag.rest { background: var(--orange-soft); color: var(--orange); }
+  .tag.close { background: var(--red-soft); color: var(--red); }
+  .tag.none { background: #eef2f6; color: var(--muted); font-weight: 500; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .keybox { background: #f7f9fc; border: 1px dashed #cbd2d9; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  .keybox summary { cursor: pointer; color: var(--blue); }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } #formPanel { position: static; } }
+  @media print { #formPanel, .filters, .noprint { display: none !important; } .layout { display: block; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤝 거래처 관리</h1>
+  <div class="biz" id="bizLabel"></div>
+</header>
+
+<main>
+  <div class="layout">
+    <!-- 왼쪽: 거래처 등록·수정 -->
+    <section class="panel" id="formPanel">
+      <h2 id="formTitle">거래처 등록</h2>
+      <div class="fgrid">
+        <div>
+          <label for="pCode">거래처코드</label>
+          <input type="text" id="pCode" autocomplete="off">
+          <div class="hint" id="pCodeHint">비우면 가장 뒷 번호로 자동</div>
+        </div>
+        <div>
+          <label for="pName">거래처명 <span class="req">*</span></label>
+          <input type="text" id="pName" placeholder="예: ○○상사">
+        </div>
+        <div class="wide">
+          <label>등록번호 구분 <span class="req">*</span></label>
+          <div class="radio" id="pIdType">
+            <button type="button" data-v="biz" class="on">사업자등록번호</button>
+            <button type="button" data-v="rrn">주민등록번호</button>
+          </div>
+        </div>
+        <div class="wide">
+          <label for="pIdNo" id="pIdLabel">사업자등록번호 <span class="req">*</span></label>
+          <input type="text" id="pIdNo" inputmode="numeric" autocomplete="off" placeholder="123-45-67890">
+          <div class="hint" id="pIdHint"></div>
+        </div>
+        <div>
+          <label for="pCeo">대표자명</label>
+          <input type="text" id="pCeo" placeholder="예: 홍길동">
+        </div>
+        <div>
+          <label for="pPhone">연락처</label>
+          <input type="text" id="pPhone" placeholder="예: 02-123-4567">
+        </div>
+        <div>
+          <label for="pZip">우편번호</label>
+          <input type="text" id="pZip" inputmode="numeric" maxlength="5" placeholder="예: 06236">
+        </div>
+        <div class="wide">
+          <label for="pAddr">주소</label>
+          <input type="text" id="pAddr" placeholder="예: 서울시 ○○구 ○○로 1">
+        </div>
+      </div>
+
+      <h3>계좌 정보</h3>
+      <div class="fgrid">
+        <div>
+          <label for="pBank">금융기관명</label>
+          <input type="text" id="pBank" list="bankList" placeholder="예: 국민은행">
+          <datalist id="bankList"><option value="KB국민은행"><option value="신한은행"><option value="우리은행"><option value="하나은행"><option value="NH농협은행"><option value="IBK기업은행"><option value="SC제일은행"><option value="카카오뱅크"><option value="토스뱅크"><option value="케이뱅크"><option value="부산은행"><option value="대구은행(iM뱅크)"><option value="경남은행"><option value="광주은행"><option value="전북은행"><option value="제주은행"><option value="수협은행"><option value="새마을금고"><option value="신협"><option value="우체국"></datalist>
+        </div>
+        <div>
+          <label for="pHolder">예금주명</label>
+          <input type="text" id="pHolder" placeholder="예: ○○상사">
+        </div>
+        <div class="wide">
+          <label for="pAccount">계좌번호</label>
+          <input type="text" id="pAccount" inputmode="numeric" placeholder="예: 123-456-789012">
+        </div>
+      </div>
+
+      <h3>휴·폐업 (홈택스 사업자 상태 조회)</h3>
+      <div class="fgrid">
+        <div class="wide">
+          <label for="pCloseDate">휴·폐업일자 <span id="pStatusTag"></span></label>
+          <div class="inline">
+            <input type="date" id="pCloseDate">
+            <button type="button" id="btnCheck" title="국세청 사업자등록 상태조회로 휴업·폐업 여부를 확인해요">🔎 휴·폐업 조회</button>
+          </div>
+          <div class="hint" id="pCheckHint">휴업·폐업이 아니면 비워 두세요.</div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <span class="msg" id="msg"></span>
+        <button type="button" id="btnDelete" class="danger" hidden>삭제</button>
+        <button type="button" id="btnCancel" hidden>새로 입력</button>
+        <button type="button" id="btnSave" class="primary">+ 등록</button>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 등록된 거래처 리스트 -->
+    <section class="panel">
+      <h2>등록된 거래처</h2>
+      <div class="filters">
+        <input type="text" id="search" placeholder="거래처코드·거래처명·등록번호·대표자 검색">
+        <select id="statusFilter" aria-label="상태">
+          <option value="">상태 전체</option>
+          <option value="ok">계속사업자</option>
+          <option value="rest">휴업</option>
+          <option value="close">폐업</option>
+          <option value="none">조회 안 함</option>
+        </select>
+        <button type="button" id="btnCheckAll" class="noprint" title="사업자등록번호가 있는 거래처를 한 번에 조회해요">🔎 전체 휴·폐업 조회</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>거래처코드</th><th>거래처명</th><th>등록번호</th><th>대표자</th><th>연락처</th><th>우편번호</th><th>주소</th>
+            <th>금융기관</th><th>계좌번호</th><th>예금주</th><th>상태</th><th>휴·폐업일자</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note">줄을 누르면 왼쪽에서 수정할 수 있어요. 주민등록번호는 리스트에서 뒷자리를 가려서 보여 줘요 (이 컴퓨터의 브라우저에만 저장돼요).</p>
+      <details class="keybox noprint" id="keyBox">
+        <summary>🔑 휴·폐업 조회 설정 (공공데이터포털 인증키)</summary>
+        <p style="margin:8px 0">휴·폐업 조회는 국세청이 공공데이터포털(data.go.kr)에 제공하는 <b>「국세청_사업자등록정보 진위확인 및 상태조회 서비스」</b>를 써요. 홈택스 '사업자 상태 조회'와 같은 국세청 자료예요.</p>
+        <ol style="margin:4px 0 8px;padding-left:20px">
+          <li>data.go.kr 회원가입 → "국세청_사업자등록정보" 검색 → <b>활용신청</b> (무료, 보통 바로 승인)</li>
+          <li>마이페이지 → 개발계정 → 그 서비스의 <b>일반 인증키(Decoding)</b>를 복사</li>
+          <li>아래 칸에 붙여 넣고 저장</li>
+        </ol>
+        <div class="inline">
+          <input type="password" id="ntsKey" autocomplete="off" placeholder="공공데이터포털 일반 인증키">
+          <button type="button" id="btnKeySave">저장</button>
+        </div>
+        <p class="hint" id="keyHint"></p>
+        <p class="hint">인증키가 없으면 '휴·폐업 조회'를 눌렀을 때 홈택스 사업자 상태 조회 화면을 열어 드려요. 거기서 확인한 날짜를 직접 적으면 돼요.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="ledger-sync.js"></script>
+<script>
+(function () {
+  "use strict";
+  // =====================================================================
+  // 거래처 관리 — 원본: easyLedger.partners  { items: [ 거래처 … ] }
+  //   거래처 = { id, code, name, idType: "biz"|"rrn", idNo(숫자만), ceo, zip, addr, phone,
+  //             bank, account, holder, status: ""|"ok"|"rest"|"close", closeDate, checkedAt }
+  //   - 등록번호(사업자등록번호·주민등록번호)가 같은 거래처는 두 번 등록할 수 없어요. 거래처코드도 겹칠 수 없어요.
+  //   - 거래처코드: 직접 적으면 그 코드, 비우면 지금 있는 코드 중 가장 뒷 번호 + 1 (한 번 정하면 바꾸지 않아요)
+  //   - 휴·폐업: 국세청 사업자 상태조회(공공데이터포털 API)로 확인해서 상태·휴폐업일자를 적어요.
+  // =====================================================================
+  var KEY = LedgerSync.KEYS.partners;
+  var SET_KEY = LedgerSync.KEYS.settings;
+  var STATUS = { ok: "계속사업자", rest: "휴업", close: "폐업" };
+  var list = [];
+  var editId = null, idType = "biz";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+  // ---------- 저장소 ----------
+  function reload() {
+    var d = LedgerSync.read(KEY, null);
+    list = (d && Array.isArray(d.items)) ? d.items : [];
+    var e = LedgerSync.read(LedgerSync.KEYS.easy, null), b = e && e.business;
+    $("bizLabel").textContent = b ? (b.name || "상호 미입력") : "사업자 정보는 매입매출장에서 입력하세요";
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ items: list })); }
+    catch (e) { msg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
+    LedgerSync.markSeen();
+    return true;
+  }
+  function settings() { var s = LedgerSync.read(SET_KEY, {}); return (s && typeof s === "object") ? s : {}; }
+
+  // ---------- 등록번호 ----------
+  function fmtId(type, n) {
+    n = digits(n);
+    if (type === "biz") return n.length === 10 ? n.slice(0, 3) + "-" + n.slice(3, 5) + "-" + n.slice(5) : n;
+    return n.length === 13 ? n.slice(0, 6) + "-" + n.slice(6) : n;
+  }
+  function maskId(type, n) { // 리스트용: 주민등록번호 뒷자리 가리기
+    n = digits(n);
+    if (type === "rrn" && n.length === 13) return n.slice(0, 6) + "-" + n.charAt(6) + "******";
+    return fmtId(type, n);
+  }
+  // 사업자등록번호 검증 (국세청 검증번호 규칙)
+  function bizValid(n) {
+    if (!/^\d{10}$/.test(n)) return false;
+    var w = [1, 3, 7, 1, 3, 7, 1, 3, 5], s = 0;
+    for (var i = 0; i < 9; i++) s += +n[i] * w[i];
+    s += Math.floor(+n[8] * 5 / 10);
+    return (10 - s % 10) % 10 === +n[9];
+  }
+  function rrnValid(n) {
+    if (!/^\d{13}$/.test(n)) return false;
+    var m = +n.slice(2, 4), d = +n.slice(4, 6);
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31 && /[1-8]/.test(n[6]);
+  }
+  function idError(type, n) {
+    if (!n) return (type === "biz" ? "사업자등록번호" : "주민등록번호") + "를 넣어 주세요.";
+    if (type === "biz") return n.length !== 10 ? "사업자등록번호는 숫자 10자리예요." : !bizValid(n) ? "맞지 않는 사업자등록번호예요. 다시 확인해 주세요." : "";
+    return n.length !== 13 ? "주민등록번호는 숫자 13자리예요." : !rrnValid(n) ? "맞지 않는 주민등록번호예요. 다시 확인해 주세요." : "";
+  }
+  function byIdNo(type, n, exceptId) { return list.filter(function (x) { return x.idType === type && x.idNo === n && x.id !== exceptId; })[0]; }
+  function byCode(code, exceptId) { return list.filter(function (x) { return x.code === code && x.id !== exceptId; })[0]; }
+
+  // ---------- 거래처코드: 가장 뒷 번호 + 1 ----------
+  // 지금 있는 코드 중 끝에 숫자가 있는 코드에서 숫자가 가장 큰 것을 찾아, 같은 모양(앞 글자·자릿수)으로 1을 더해요.
+  // 아무것도 없으면 00001부터.
+  function nextCode(extra) {
+    var best = null;
+    list.concat(extra || []).forEach(function (x) {
+      var m = /^(.*?)(\d+)$/.exec(String(x.code || ""));
+      if (m && (!best || +m[2] > best.n || (+m[2] === best.n && m[2].length > best.w))) best = { pre: m[1], n: +m[2], w: m[2].length };
+    });
+    if (!best) return "00001";
+    var s = String(best.n + 1);
+    while (s.length < best.w) s = "0" + s;
+    return best.pre + s;
+  }
+
+  // ---------- 상태 표시 ----------
+  function statusTag(p) {
+    if (p.status && STATUS[p.status]) return '<span class="tag ' + p.status + '" title="' + (p.checkedAt ? "조회일 " + esc(p.checkedAt) : "") + '">' + STATUS[p.status] + "</span>";
+    return p.idType === "rrn" ? '<span class="tag none">개인</span>' : '<span class="tag none">조회 안 함</span>';
+  }
+  var formStatus = { status: "", checkedAt: "" };
+  function paintFormStatus() {
+    $("pStatusTag").innerHTML = formStatus.status ? statusTag(formStatus) + (formStatus.checkedAt ? ' <span class="hint">(' + esc(formStatus.checkedAt) + " 조회)</span>" : "") : "";
+  }
+
+  // ---------- 화면 ----------
+  function msg(t, err) { $("msg").textContent = t || ""; $("msg").className = "msg" + (err ? " err" : ""); }
+  function setIdType(t) {
+    idType = t;
+    document.querySelectorAll("#pIdType button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === t); });
+    $("pIdLabel").innerHTML = (t === "biz" ? "사업자등록번호" : "주민등록번호") + ' <span class="req">*</span>';
+    $("pIdNo").placeholder = t === "biz" ? "123-45-67890" : "900101-1234567";
+    $("btnCheck").disabled = t !== "biz";
+    $("btnCheck").title = t === "biz" ? "국세청 사업자등록 상태조회로 휴업·폐업 여부를 확인해요" : "주민등록번호(개인)는 휴·폐업 조회 대상이 아니에요";
+    checkIdField();
+  }
+  function checkIdField() {
+    var n = digits($("pIdNo").value), h = $("pIdHint");
+    if (!n) { h.textContent = ""; h.className = "hint"; return; }
+    var err = (idType === "biz" ? n.length === 10 : n.length === 13) ? idError(idType, n) : "";
+    var dup = !err && byIdNo(idType, n, editId);
+    h.textContent = err || (dup ? "⚠️ 이미 등록된 거래처예요: " + dup.code + " " + dup.name : "");
+    h.className = "hint" + (err || dup ? " err" : "");
+  }
+  function paintCodeHint() {
+    if (editId) { $("pCodeHint").textContent = "한 번 정한 거래처코드는 바꿀 수 없어요"; return; }
+    $("pCode").placeholder = "비우면 " + nextCode();
+    $("pCodeHint").textContent = "비우면 가장 뒷 번호(" + nextCode() + ")로 자동";
+  }
+  var FIELDS = [["pName", "name"], ["pCeo", "ceo"], ["pPhone", "phone"], ["pZip", "zip"], ["pAddr", "addr"], ["pBank", "bank"], ["pAccount", "account"], ["pHolder", "holder"]];
+  function resetForm() {
+    editId = null;
+    $("pCode").value = ""; $("pCode").readOnly = false;
+    FIELDS.forEach(function (f) { $(f[0]).value = ""; });
+    $("pIdNo").value = ""; $("pCloseDate").value = "";
+    formStatus = { status: "", checkedAt: "" }; paintFormStatus();
+    setIdType("biz");
+    $("formTitle").textContent = "거래처 등록";
+    $("btnSave").textContent = "+ 등록"; $("btnCancel").hidden = true; $("btnDelete").hidden = true;
+    $("pCheckHint").textContent = "휴업·폐업이 아니면 비워 두세요.";
+    paintCodeHint();
+  }
+  function editPartner(id) {
+    var p = list.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    editId = id;
+    $("pCode").value = p.code; $("pCode").readOnly = true;
+    FIELDS.forEach(function (f) { $(f[0]).value = p[f[1]] || ""; });
+    setIdType(p.idType || "biz");
+    $("pIdNo").value = fmtId(p.idType, p.idNo);
+    $("pCloseDate").value = p.closeDate || "";
+    formStatus = { status: p.status || "", checkedAt: p.checkedAt || "" }; paintFormStatus();
+    $("formTitle").textContent = "거래처 수정 · " + p.code;
+    $("btnSave").textContent = "수정 저장"; $("btnCancel").hidden = false; $("btnDelete").hidden = false;
+    msg(""); checkIdField(); paintCodeHint();
+    render();
+  }
+  function saveForm() {
+    var code = $("pCode").value.trim(), name = $("pName").value.trim(), n = digits($("pIdNo").value);
+    if (!name) { msg("거래처명을 넣어 주세요.", true); $("pName").focus(); return; }
+    var err = idError(idType, n);
+    if (err) { msg(err, true); $("pIdNo").focus(); return; }
+    var dup = byIdNo(idType, n, editId);
+    if (dup) { msg("이미 등록된 거래처예요: " + dup.code + " " + dup.name + " (같은 등록번호는 두 번 등록할 수 없어요)", true); $("pIdNo").focus(); return; }
+    if (!editId && code && byCode(code)) { msg("거래처코드 " + code + "는 이미 쓰고 있어요.", true); $("pCode").focus(); return; }
+    var zip = $("pZip").value.trim();
+    if (zip && !/^\d{5}$/.test(zip)) { msg("우편번호는 숫자 5자리예요.", true); $("pZip").focus(); return; }
+    var closeDate = $("pCloseDate").value;
+    var rec = editId ? list.filter(function (x) { return x.id === editId; })[0] : { id: newId(), code: code || nextCode() };
+    if (!rec) { msg("이 거래처는 다른 화면에서 지워져서 저장하지 못했어요.", true); resetForm(); return; }
+    FIELDS.forEach(function (f) { rec[f[1]] = $(f[0]).value.trim(); });
+    rec.idType = idType; rec.idNo = n; rec.closeDate = closeDate;
+    // 휴·폐업 조회를 했으면 그 결과(상태·조회일)를 저장, 안 했으면 예전 상태 그대로 (휴·폐업일자는 직접 적을 수 있어요)
+    if (formStatus.checkedAt) { rec.status = formStatus.status; rec.checkedAt = formStatus.checkedAt; }
+    else { rec.status = rec.status || ""; rec.checkedAt = rec.checkedAt || ""; }
+    if (!editId) list.push(rec);
+    if (!save()) { reload(); return; }
+    var text = (editId ? "수정했어요 · " : "등록했어요 · ") + rec.code + " " + rec.name;
+    resetForm(); msg(text); render();
+  }
+  function deletePartner() {
+    var p = list.filter(function (x) { return x.id === editId; })[0];
+    if (!p) return;
+    if (!confirm(p.code + " " + p.name + " 거래처를 지울까요?\n(매입매출장·일반분개장에 이미 적힌 거래처 이름은 그대로 남아요)")) return;
+    list = list.filter(function (x) { return x.id !== p.id; });
+    if (!save()) { reload(); return; }
+    resetForm(); msg("지웠어요 · " + p.code + " " + p.name); render();
+  }
+
+  function render() {
+    var q = $("search").value.trim().toLowerCase(), sf = $("statusFilter").value;
+    var rows = list.filter(function (p) {
+      var st = p.status || "none";
+      if (sf && st !== sf) return false;
+      if (!q) return true;
+      return [p.code, p.name, p.idNo, fmtId(p.idType, p.idNo), p.ceo].join(" ").toLowerCase().indexOf(q) >= 0;
+    }).sort(function (a, b) { return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; });
+    $("rows").innerHTML = rows.length ? rows.map(function (p) {
+      return '<tr data-id="' + esc(p.id) + '"' + (p.id === editId ? ' class="editing"' : "") + ">" +
+        '<td class="code">' + esc(p.code) + "</td><td><b>" + esc(p.name) + "</b></td>" +
+        '<td class="mono">' + esc(maskId(p.idType, p.idNo)) + "</td>" +
+        "<td>" + esc(p.ceo) + "</td><td>" + esc(p.phone) + "</td><td>" + esc(p.zip) + '</td><td class="addr">' + esc(p.addr) + "</td>" +
+        "<td>" + esc(p.bank) + '</td><td class="mono">' + esc(p.account) + "</td><td>" + esc(p.holder) + "</td>" +
+        "<td>" + statusTag(p) + "</td><td>" + esc(p.closeDate || "") + "</td></tr>";
+    }).join("") : '<tr><td colspan="12" class="empty">' + (list.length ? "검색에 맞는 거래처가 없어요." : "등록된 거래처가 없어요. 왼쪽에서 등록하세요.") + "</td></tr>";
+    paintCodeHint();
+  }
+
+  // ---------- 휴·폐업 조회 ----------
+  // 국세청 사업자등록 상태조회 (공공데이터포털 odcloud API, 홈택스 '사업자 상태 조회'와 같은 국세청 자료)
+  //   POST https://api.odcloud.kr/api/nts-businessman/v1/status?serviceKey=인증키  { b_no: [ "10자리" … ] } (한 번에 100개까지)
+  //   응답 data[]: b_no, b_stt_cd("01" 계속사업자 / "02" 휴업자 / "03" 폐업자), b_stt, end_dt(폐업일 YYYYMMDD)
+  var NTS_URL = "https://api.odcloud.kr/api/nts-businessman/v1/status";
+  var HOMETAX_URL = "https://hometax.go.kr/";
+  function ymd(s) { s = digits(s); return s.length === 8 ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6) : ""; }
+  function ntsStatus(nos) {
+    var key = settings().ntsServiceKey;
+    if (!key) return Promise.reject({ noKey: true });
+    var out = {}, chunks = [];
+    for (var i = 0; i < nos.length; i += 100) chunks.push(nos.slice(i, i + 100));
+    return chunks.reduce(function (pr, ch) {
+      return pr.then(function () {
+        return fetch(NTS_URL + "?serviceKey=" + encodeURIComponent(key), {
+          method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ b_no: ch })
+        }).then(function (r) {
+          if (r.status === 401 || r.status === 403) throw new Error("인증키가 맞지 않거나 아직 승인되지 않았어요 (공공데이터포털에서 활용신청·인증키를 확인해 주세요).");
+          if (!r.ok) throw new Error("국세청 조회 서버가 응답하지 않아요 (" + r.status + "). 잠시 뒤 다시 해 주세요.");
+          return r.json();
+        }).then(function (j) {
+          (j && j.data || []).forEach(function (d) {
+            var cd = d.b_stt_cd, st = cd === "01" ? "ok" : cd === "02" ? "rest" : cd === "03" ? "close" : "";
+            out[digits(d.b_no)] = { status: st, closeDate: st === "close" ? ymd(d.end_dt) : st === "rest" ? ymd(d.end_dt) : "", text: d.b_stt || d.tax_type || "" };
+          });
+        });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+  function noKeyHelp() {
+    $("keyBox").open = true;
+    if (confirm("휴·폐업 조회 인증키가 아직 없어요.\n\n[확인] 홈택스를 새 창으로 열기 → '조회/발급 → 사업자상태 → 사업자등록상태조회'에서 확인한 날짜를 직접 적어 주세요\n[취소] 닫기\n\n인증키를 넣으면 프로그램에서 바로 조회돼요 (오른쪽 아래 '🔑 휴·폐업 조회 설정').")) {
+      window.open(HOMETAX_URL, "_blank", "noopener");
+    }
+  }
+  $("btnCheck").addEventListener("click", function () {
+    var n = digits($("pIdNo").value);
+    if (idType !== "biz") return;
+    var err = idError("biz", n);
+    if (err) { msg(err, true); $("pIdNo").focus(); return; }
+    $("btnCheck").disabled = true; $("pCheckHint").textContent = "조회 중…";
+    ntsStatus([n]).then(function (res) {
+      var r = res[n], t = today();
+      if (!r || !r.status) {
+        formStatus = { status: "", checkedAt: t };
+        $("pCheckHint").textContent = "국세청에 등록되지 않은 사업자등록번호예요 (" + (r && r.text ? r.text : "조회 결과 없음") + ").";
+      } else {
+        formStatus = { status: r.status, checkedAt: t };
+        $("pCloseDate").value = r.closeDate || "";
+        $("pCheckHint").textContent = r.status === "ok" ? "계속사업자예요 — 휴·폐업일자는 공란이에요." :
+          (STATUS[r.status] + "자예요." + (r.closeDate ? " 일자: " + r.closeDate : " (국세청 조회에는 휴업 시작일이 없어요. 알면 직접 적어 주세요.)"));
+      }
+      paintFormStatus();
+      msg(editId || $("pName").value ? "조회 결과를 칸에 넣었어요. 저장을 눌러야 저장돼요." : "");
+    }).catch(function (e) {
+      $("pCheckHint").textContent = "휴업·폐업이 아니면 비워 두세요.";
+      if (e && e.noKey) noKeyHelp();
+      else msg((e && e.message) || "조회하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
+    }).then(function () { $("btnCheck").disabled = idType !== "biz"; });
+  });
+  $("btnCheckAll").addEventListener("click", function () {
+    var targets = list.filter(function (p) { return p.idType === "biz" && p.idNo; });
+    if (!targets.length) { msg("사업자등록번호가 있는 거래처가 없어요.", true); return; }
+    $("btnCheckAll").disabled = true; $("btnCheckAll").textContent = "조회 중…";
+    ntsStatus(targets.map(function (p) { return p.idNo; })).then(function (res) {
+      reload(); // 원본을 다시 읽고 고치기
+      var t = today(), changed = 0;
+      list.forEach(function (p) {
+        var r = p.idType === "biz" && res[p.idNo];
+        if (!r) return;
+        if (p.status !== r.status || (r.closeDate && p.closeDate !== r.closeDate) || (r.status === "ok" && p.closeDate)) changed++;
+        p.status = r.status; p.checkedAt = t;
+        if (r.status === "ok") p.closeDate = ""; else if (r.closeDate) p.closeDate = r.closeDate;
+      });
+      if (!save()) return;
+      render();
+      var rest = list.filter(function (p) { return p.status === "rest"; }).length, close = list.filter(function (p) { return p.status === "close"; }).length;
+      msg("조회했어요 · 휴업 " + rest + " · 폐업 " + close + (changed ? " (바뀐 거래처 " + changed + "곳)" : ""));
+    }).catch(function (e) {
+      if (e && e.noKey) noKeyHelp(); else msg((e && e.message) || "조회하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
+    }).then(function () { $("btnCheckAll").disabled = false; $("btnCheckAll").textContent = "🔎 전체 휴·폐업 조회"; });
+  });
+  function paintKey() {
+    var k = settings().ntsServiceKey;
+    $("keyHint").textContent = k ? "✓ 인증키가 저장돼 있어요 (바꾸려면 새로 붙여 넣고 저장, 지우려면 비우고 저장)." : "인증키가 없어요.";
+    $("ntsKey").value = "";
+  }
+  $("btnKeySave").addEventListener("click", function () {
+    var s = settings(), k = $("ntsKey").value.trim();
+    if (k) s.ntsServiceKey = k; else delete s.ntsServiceKey;
+    localStorage.setItem(SET_KEY, JSON.stringify(s)); LedgerSync.markSeen();
+    paintKey();
+  });
+
+  // ---------- 이벤트 ----------
+  document.querySelectorAll("#pIdType button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.v === idType) return;
+      $("pIdNo").value = ""; formStatus = { status: "", checkedAt: "" }; paintFormStatus();
+      if (b.dataset.v === "rrn") $("pCloseDate").value = "";
+      setIdType(b.dataset.v);
+    });
+  });
+  $("pIdNo").addEventListener("input", checkIdField);
+  $("pIdNo").addEventListener("blur", function () { this.value = fmtId(idType, this.value); });
+  $("pCloseDate").addEventListener("change", function () { if (!this.value && formStatus.status !== "ok") { formStatus.status = ""; paintFormStatus(); } });
+  $("btnSave").addEventListener("click", saveForm);
+  $("btnCancel").addEventListener("click", function () { resetForm(); msg(""); render(); });
+  $("btnDelete").addEventListener("click", deletePartner);
+  $("rows").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-id]"); if (tr) editPartner(tr.dataset.id); });
+  $("search").addEventListener("input", render);
+  $("statusFilter").addEventListener("change", render);
+  ["pCode", "pName", "pIdNo", "pCeo", "pPhone", "pZip", "pAddr", "pBank", "pAccount", "pHolder"].forEach(function (id) {
+    $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") saveForm(); });
+  });
+
+  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
+  LedgerSync.excelTools({
+    file: "거래처 관리",
+    notice: "거래처코드를 비우면 가장 뒷 번호로 자동으로 붙어요. 휴·폐업은 올린 뒤 '전체 휴·폐업 조회'로 확인할 수 있어요.",
+    sheets: [{
+      name: "거래처", note: "한 줄 = 거래처 하나. 같은 등록번호는 두 번 등록할 수 없어요",
+      cols: [
+        { h: "거래처코드", text: true, note: "비우면 가장 뒷 번호 + 1 로 자동. 이미 있는 코드는 안 돼요", ex: "00001", w: 11 },
+        { h: "거래처명", req: true, note: "상호 또는 이름", ex: "○○상사", w: 18 },
+        { h: "등록번호 구분", req: true, note: "사업자 / 주민", ex: "사업자", w: 11 },
+        { h: "등록번호", req: true, text: true, note: "사업자등록번호 10자리 또는 주민등록번호 13자리 (- 있어도 돼요)", ex: "123-45-67891", w: 16 },
+        { h: "대표자명", note: "선택", ex: "홍길동", w: 10 },
+        { h: "우편번호", text: true, note: "선택, 숫자 5자리", ex: "06236", w: 9 },
+        { h: "주소", note: "선택", ex: "서울시 ○○구 ○○로 1", w: 28 },
+        { h: "연락처", text: true, note: "선택", ex: "02-123-4567", w: 14 },
+        { h: "금융기관명", note: "선택", ex: "KB국민은행", w: 12 },
+        { h: "계좌번호", text: true, note: "선택", ex: "123-456-789012", w: 18 },
+        { h: "예금주명", note: "선택", ex: "○○상사", w: 12 },
+        { h: "휴·폐업일자", text: true, note: "선택. 휴업·폐업이 아니면 비워요", ex: "", w: 12 }
+      ],
+      examples: [["", "○○상사", "사업자", "123-45-67891", "홍길동", "06236", "서울시 ○○구 ○○로 1", "02-123-4567", "KB국민은행", "123-456-789012", "○○상사", ""],
+        ["", "김개인", "주민", "900101-1234567", "", "", "", "010-1234-5678", "", "", "", ""]]
+    }],
+    refs: function () {
+      return [{ name: "거래처목록", head: ["거래처코드", "거래처명", "등록번호", "상태", "휴·폐업일자"], widths: [11, 18, 16, 10, 12],
+        rows: list.map(function (p) { return [p.code, p.name, maskId(p.idType, p.idNo), STATUS[p.status] || "", p.closeDate || ""]; }) }];
+    },
+    upload: function (book) {
+      reload();
+      var X = LedgerSync.xl, errors = [], adds = [], seenId = {}, seenCode = {};
+      (book.rows("거래처") || []).forEach(function (r) {
+        var at = "[거래처] " + r._row + "행: ", n0 = errors.length;
+        var name = X.str(r["거래처명"]), t = { "사업자": "biz", "사업자등록번호": "biz", "주민": "rrn", "주민등록번호": "rrn" }[X.str(r["등록번호 구분"])];
+        var n = digits(X.str(r["등록번호"])), code = X.str(r["거래처코드"]), zip = digits(X.str(r["우편번호"]));
+        if (!name) errors.push(at + "거래처명을 적어 주세요");
+        if (!t) errors.push(at + "등록번호 구분은 '사업자' 또는 '주민'으로 적어 주세요");
+        else {
+          var e = idError(t, n);
+          if (e) errors.push(at + e);
+          else if (byIdNo(t, n) || seenId[t + n]) errors.push(at + "이미 등록된 거래처예요 (" + fmtId(t, n) + ")");
+        }
+        if (code && (byCode(code) || seenCode[code])) errors.push(at + "거래처코드 " + code + "는 이미 쓰고 있어요");
+        if (X.str(r["우편번호"]) && zip.length !== 5) errors.push(at + "우편번호는 숫자 5자리예요");
+        var cd = X.date(r["휴·폐업일자"]);
+        if (cd === null) errors.push(at + "휴·폐업일자를 날짜로 읽을 수 없어요");
+        if (errors.length > n0) return;
+        seenId[t + n] = 1; if (code) seenCode[code] = 1;
+        adds.push({ id: newId(), code: code, name: name, idType: t, idNo: n, ceo: X.str(r["대표자명"]), zip: zip, addr: X.str(r["주소"]), phone: X.str(r["연락처"]),
+          bank: X.str(r["금융기관명"]), account: X.str(r["계좌번호"]), holder: X.str(r["예금주명"]), status: "", closeDate: cd || "", checkedAt: "" });
+      });
+      return {
+        errors: errors, count: adds.length, summary: "거래처 " + adds.length + "곳",
+        apply: function () {
+          reload();
+          adds.forEach(function (p) { if (!p.code) p.code = nextCode(); list.push(p); });
+          if (!save()) throw new Error("저장 공간이 부족해요");
+          render();
+          return "거래처 " + adds.length + "곳을 등록했어요.";
+        }
+      };
+    }
+  });
+
+  // 다른 화면·탭에서 바뀌면 다시 읽고 그리기
+  LedgerSync.onChange(function () {
+    reload();
+    if (editId && !list.some(function (x) { return x.id === editId; })) { resetForm(); msg("고치던 거래처가 다른 화면에서 지워졌어요", true); }
+    paintKey(); render();
+  });
+
+  reload();
+  resetForm();
+  paintKey();
+  render();
+})();
+</script>
+</body>
+</html>
