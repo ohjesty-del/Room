@@ -32,6 +32,8 @@
     easy: "easyLedger.v1",
     journalEntries: "easyLedger.journal.entries",
     journalAccounts: "easyLedger.journal.accounts",
+    journalMgmtAccts: "easyLedger.journal.mgmtAccts", // 계정별 관리항목 [ { id: 계정코드, code, items: [ { key, req } ] } ]
+    journalMgmtTypes: "easyLedger.journal.mgmtTypes", // 사용자가 추가한 관리항목 종류 [ { id, key, name, input: text|number|date } ]
     workOrders: "easyLedger.workOrders",
     vatInputs: "easyLedger.vatInputs",
     altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note, countId? } ] } (countId = 재고조정의 근거 실사)

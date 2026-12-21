@@ -136,6 +136,15 @@ tr.lsub td{font-weight:700;background:#fafbfc}
 .leaf .mono{color:var(--muted);font-size:13px;width:34px}
 .leaf .nm{font-weight:500}
 .leaf .sp{flex:1}
+.mgrow td{border-bottom:1px solid var(--line2);padding-top:0}
+.mgs{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.mgs label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.mgs label b{color:var(--cr);font-weight:700}
+.mgs .fld{width:150px}
+.mgtxt{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.mgtab{width:100%;border-collapse:collapse;font-size:13px}
+.mgtab th,.mgtab td{padding:6px 4px;border-bottom:1px solid var(--line2);text-align:left}
+.mgtab td.c,.mgtab th.c{text-align:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 [hidden]{display:none!important}
@@ -185,7 +194,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
           </table>
           <datalist id="partnerList"></datalist>
         </div>
-        <p class="muted" style="margin:0;font-size:13px">채권·채무 계정(외상매출금, 외상매입금, 미수금, 미지급금 등)은 거래처를 꼭 입력해야 저장됩니다. 다른 계정은 선택 사항입니다.</p>
+        <p class="muted" style="margin:0;font-size:13px">계정에 정한 <b>필수 관리항목</b>(기본: 채권·채무 계정의 거래처)은 꼭 입력해야 저장됩니다. 거래처 말고 다른 관리항목은 계정을 고르면 그 줄 아래에 칸이 나와요.</p>
         <div class="row">
           <button type="button" class="btn dash" id="addLine">+ 줄 추가</button>
           <div class="row" style="justify-content:flex-end">
@@ -210,6 +219,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
           </div>
           <p>차변 합계와 대변 합계가 같아야 저장됩니다. 저장한 전표는 이 페이지에 계속 남습니다.</p>
           <p><b>재고 거래</b>(상품·제품·반제품 매출, 상품·원재료·부재료 매입)는 <a href="index.html" style="color:inherit">매입매출장</a>에서 입력하세요. 여기에는 그 밖의 거래를 입력하고, 매입매출장 거래는 자동 전표로 함께 보입니다.</p>
+          <p>계정마다 관리항목(거래처·금융기관·만기일자 등)을 정할 수 있어요 (🗂️ 계정과목 → 계정별 관리항목). 필수 항목은 비우면 저장되지 않습니다.</p>
           <p>거래처는 줄마다 붙는 관리항목입니다. 한 번 입력한 거래처는 다음부터 자동완성으로 나오고, 거래처원장에 모입니다.</p>
         </section>
       </aside>
@@ -302,6 +312,28 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         <div id="tree" class="tree"></div>
       </div>
       <aside class="side">
+        <section class="panel pad stack" aria-labelledby="h-mg" id="mgPanel">
+          <h2 id="h-mg">계정별 관리항목</h2>
+          <div class="f"><label for="mg-acct">계정과목 (트리의 「관리항목」 버튼으로도 고를 수 있어요)</label><select id="mg-acct" class="fld"></select></div>
+          <table class="mgtab"><thead><tr><th>관리항목</th><th class="c">필수</th><th class="c"></th></tr></thead><tbody id="mg-rows"></tbody></table>
+          <div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap">
+            <select id="mg-add-key" class="fld" style="flex:1 1 140px" aria-label="추가할 관리항목"></select>
+            <label style="display:inline-flex;gap:6px;align-items:center;font-size:13px"><input id="mg-add-req" type="checkbox">필수</label>
+            <button type="button" class="btn sm" id="mg-add">+ 추가</button>
+          </div>
+          <p class="muted" style="margin:0;font-size:12px">필수 관리항목은 전표 입력·엑셀 업로드 때 비어 있으면 저장되지 않아요. 바꾸면 전표 입력 화면에 바로 반영돼요.</p>
+          <div id="mg-msg" class="notice" role="status" hidden></div>
+        </section>
+        <section class="panel pad stack" aria-labelledby="h-mgt">
+          <h2 id="h-mgt">관리항목 종류</h2>
+          <div id="mgt-list" class="chips"></div>
+          <div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap">
+            <input id="mgt-name" class="fld" style="flex:1 1 140px" type="text" maxlength="20" placeholder="새 관리항목 이름 (예: 사원)" aria-label="새 관리항목 이름">
+            <select id="mgt-input" class="fld" style="flex:0 0 96px" aria-label="입력 형식"><option value="text">글자</option><option value="number">숫자</option><option value="date">날짜</option></select>
+            <button type="button" class="btn sm" id="mgt-add">+ 종류 추가</button>
+          </div>
+          <p class="muted" style="margin:0;font-size:12px">기본 9가지는 지울 수 없어요. 추가한 종류는 어느 계정에도 쓰지 않을 때만 지울 수 있어요.</p>
+        </section>
         <section class="panel pad stack" aria-labelledby="h-addacct">
           <h2 id="h-addacct">계정과목 추가</h2>
           <div class="f"><label for="a-type">대분류</label><select id="a-type" class="fld"></select></div>
@@ -467,7 +499,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   }
   // ---------- 다른 화면과 연동 (ledger-sync.js) ----------
   // 매입매출장이나 다른 탭에서 데이터가 바뀌면 전표·계정·사업자 정보를 다시 읽어서 그린다
-  if (window.LedgerSync) LedgerSync.onChange(function(){ emit('entries'); emit('accounts'); updateBrand(); if (window.__jStatus) window.__jStatus(); });
+  if (window.LedgerSync) LedgerSync.onChange(function(){ emit('entries'); emit('accounts'); emit('mgmtAccts'); emit('mgmtTypes'); updateBrand(); if (window.__jStatus) window.__jStatus(); });
 
   var downloads = {
     save: function(o){
@@ -525,12 +557,12 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   var MGMT = ['108','110','120','131','251','253','260'];
   var ACCTS = [], BY = {}, customAccts = [];
   function rebuildAccts(){
-    var list = BASE.map(function(a){ return {code:a[0], name:a[1], type:a[2], group:a[3], mgmt: MGMT.indexOf(a[0])>=0, custom:false}; });
+    var list = BASE.map(function(a){ return {code:a[0], name:a[1], type:a[2], group:a[3], mgmtDef: MGMT.indexOf(a[0])>=0, custom:false}; });
     var taken = {}; list.forEach(function(a){ taken[a.code]=1; });
     customAccts.forEach(function(c){
       if (!/^\d{3}$/.test(String(c.code)) || taken[c.code] || TYPES.indexOf(c.type)<0 || !String(c.name||'').trim()) return;
       taken[c.code] = 1;
-      list.push({code:String(c.code), name:String(c.name).trim(), type:c.type, group:String(c.group||''), mgmt:!!c.mgmt, custom:true});
+      list.push({code:String(c.code), name:String(c.name).trim(), type:c.type, group:String(c.group||''), mgmtDef:!!c.mgmt, custom:true});
     });
     list.sort(function(x,y){ return x.code.localeCompare(y.code); });
     BY = {};
@@ -539,12 +571,56 @@ tr.lsub td{font-weight:700;background:#fafbfc}
       a.label = a.code+' '+a.name; a.cho = choOf(a.name); BY[a.code] = a;
     });
     ACCTS = list;
+    applyMg();
+  }
+  // ----- 관리항목 (계정별로 추가·삭제, 필수 지정) -----
+  // 종류: 기본 9가지 + 사용자가 추가한 종류(easyLedger.journal.mgmtTypes). 새 기본 종류는 MG_BASE에 한 줄 추가하면 돼요.
+  // 계정별 설정: easyLedger.journal.mgmtAccts = [ { id: 계정코드, code, items: [ { key, req } ] } ]
+  //   설정이 없는 계정은 예전 규칙(채권·채무 계정 = 거래처 필수)을 그대로 써요.
+  // 전표 줄에는 거래처는 partner, 나머지는 mg: { key: 값 }으로 저장해요.
+  var MG_BASE = [
+    {key:'partner', name:'거래처', input:'text'},
+    {key:'bank', name:'금융기관', input:'text'},
+    {key:'bankAcct', name:'예적금계좌', input:'text'},
+    {key:'fxAmt', name:'외화금액', input:'number'},
+    {key:'occurDate', name:'발생일자', input:'date'},
+    {key:'dueDate', name:'만기일자', input:'date'},
+    {key:'noteNo', name:'어음관리번호', input:'text'},
+    {key:'noteType', name:'어음정리구분', input:'select', options:['보관','발행','할인','배서','만기결제','부도']},
+    {key:'loanNo', name:'차입금관리번호', input:'text'}
+  ];
+  var MG_INPUT = { text:'글자', number:'숫자', date:'날짜', select:'선택' };
+  var MG_TYPES = [], MG_BY = {}, mgCustom = [], mgAcctCfg = {};
+  function rebuildMg(){
+    MG_TYPES = MG_BASE.map(function(t){ var x = {}; for (var k in t) x[k] = t[k]; x.base = true; return x; });
+    var names = {}; MG_TYPES.forEach(function(t){ names[t.name] = 1; });
+    mgCustom.forEach(function(c){
+      if (!c.key || !String(c.name||'').trim() || names[c.name] || MG_TYPES.some(function(t){ return t.key===c.key; })) return;
+      names[c.name] = 1;
+      MG_TYPES.push({key:c.key, name:String(c.name).trim(), input: MG_INPUT[c.input] && c.input!=='select' ? c.input : 'text', base:false});
+    });
+    MG_BY = {}; MG_TYPES.forEach(function(t){ MG_BY[t.key] = t; });
+    applyMg();
+  }
+  function applyMg(){
+    ACCTS.forEach(function(a){
+      var c = mgAcctCfg[a.code];
+      a.items = c ? c.items.filter(function(it){ return MG_BY[it.key]; }) : (a.mgmtDef ? [{key:'partner', req:true}] : []);
+      a.mgmt = a.items.some(function(it){ return it.key==='partner' && it.req; });   // 거래처 필수
+      a.extra = a.items.filter(function(it){ return it.key!=='partner'; });          // 거래처 말고 다른 관리항목
+    });
+  }
+  function mgName(k){ return MG_BY[k] ? MG_BY[k].name : k; }
+  // 전표 줄의 관리항목 글자 (거래처 제외): "금융기관: 국민은행 · 만기일자: 2027-01-31"
+  function mgText(l){
+    var m = l && l.mg; if (!m) return '';
+    return Object.keys(m).filter(function(k){ return String(m[k]||'').trim(); }).map(function(k){ return mgName(k)+': '+m[k]; }).join(' · ');
   }
   function choOf(s){
     var CH = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
     return Array.from(String(s)).map(function(ch){ var c = ch.charCodeAt(0); return c>=0xAC00 && c<=0xD7A3 ? CH[Math.floor((c-0xAC00)/588)] : ch; }).join('');
   }
-  rebuildAccts();
+  rebuildMg(); rebuildAccts();
   var TPLS = [
     // 재고 매출·매입은 매입매출장에서 입력하므로 여기에는 그 밖의 거래만 둔다
     {name:'임차료 이체 (세금계산서)', desc:'임차료 + 부가세대급금 / 보통예금', lines:[['819','dr'],['135','dr'],['103','cr']]},
@@ -564,7 +640,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   var db = null, col = null, entries = [], saving = false, lid = 0;
   var lines = [];
   // 줄 = 구분(side: 'dr' 차변 / 'cr' 대변) + 계정 + 거래처 + 금액(amt). 저장할 때 dr/cr 금액으로 바꾼다.
-  var newLine = function(acct, side){ lid++; return {id:lid, acct:acct||'', partner:'', side:side||'dr', amt:''}; };
+  var newLine = function(acct, side){ lid++; return {id:lid, acct:acct||'', partner:'', mg:{}, side:side||'dr', amt:''}; };
   var lineDr = function(l){ return l.side==='dr' ? (+l.amt||0) : 0; };
   var lineCr = function(l){ return l.side==='cr' ? (+l.amt||0) : 0; };
   // 새 줄의 기본 구분: 지금 모자란 쪽
@@ -625,13 +701,28 @@ tr.lsub td{font-weight:700;background:#fafbfc}
           (files.length ? '<span>'+files.length+'</span>' : '')+'</button></td>'+
         '<td><button type="button" class="del" data-k="del" aria-label="'+n+'번째 줄 삭제"'+(lines.length<=2?' disabled':'')+'>'+
         '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.6 9.5h5.8l.6-9.5"/></svg></button></td>'+
-        '</tr>' + attRow;
+        '</tr>' + mgRow(l, i) + attRow;
     }).join('');
     if (actId && actId !== document.activeElement.id){
       var back = $(actId);
       if (back){ back.focus(); try { if (s0!=null) back.setSelectionRange(s0, s1); } catch(_){} }
     }
     updateStatus();
+  }
+
+  // 계정에 거래처 말고 다른 관리항목이 있으면 그 줄 아래에 입력 칸을 한 줄 더 그려요
+  function mgInput(l, i, t, req){
+    var v = (l.mg && l.mg[t.key]) || '', id = 'mg-'+l.id+'-'+t.key, lab = (i+1)+'번째 줄 '+t.name+(req?' (필수)':'');
+    if (t.input==='select') return '<select id="'+id+'" class="fld" data-k="mg" data-mk="'+esc(t.key)+'" aria-label="'+esc(lab)+'"><option value="">선택</option>'+
+      (t.options||[]).map(function(o){ return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
+    return '<input id="'+id+'" class="fld'+(t.input==='number'?' num':'')+'" data-k="mg" data-mk="'+esc(t.key)+'" type="'+(t.input==='date'?'date':'text')+'"'+
+      (t.input==='number'?' inputmode="decimal"':'')+' autocomplete="off" aria-label="'+esc(lab)+'" placeholder="'+(req?'필수':'선택')+'" value="'+esc(v)+'">';
+  }
+  function mgRow(l, i){
+    var a = BY[l.acct]; if (!a || !a.extra.length) return '';
+    return '<tr class="mgrow" data-i="'+i+'"><td></td><td colspan="6"><div class="mgs">'+a.extra.map(function(it){
+      var t = MG_BY[it.key]; return '<label>'+esc(t.name)+(it.req?'<b>*</b>':'')+' '+mgInput(l, i, t, it.req)+'</label>';
+    }).join('')+'</div></td></tr>';
   }
 
   // ---------- 증빙 첨부 ----------
@@ -722,6 +813,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   $('lines').addEventListener('input', function(e){
     var k = e.target.dataset.k;
     if (k==='partner'){ lines[+e.target.closest('tr').dataset.i].partner = e.target.value; hideNotice(); updateStatus(); return; }
+    if (k==='mg'){ var ml = lines[+e.target.closest('tr').dataset.i]; ml.mg = ml.mg || {}; ml.mg[e.target.dataset.mk] = e.target.value; hideNotice(); updateStatus(); return; }
     if (k!=='amt') return;
     var tr = e.target.closest('tr'); var l = lines[+tr.dataset.i];
     var v = e.target.value.replace(/[^0-9]/g,'').replace(/^0+(?=\d)/,'');
@@ -829,14 +921,26 @@ tr.lsub td{font-weight:700;background:#fafbfc}
     var first = document.querySelector('#lines input[data-k="'+(BY[t.lines[0][0]] && BY[t.lines[0][0]].mgmt ? 'partner' : 'amt')+'"]'); if(first) first.focus();
   });
 
+  // 저장할 관리항목: 지금 계정에 있는 항목 중 적은 것만 (숫자는 쉼표 빼고)
+  function lineMg(l){
+    var out = {}, a = BY[l.acct];
+    (a ? a.extra : []).forEach(function(it){ var v = String((l.mg||{})[it.key]||'').trim(); if (!v) return; if (MG_BY[it.key].input==='number') v = v.replace(/,/g,''); out[it.key] = v; });
+    return out;
+  }
   function check(){
     var sumDr=0, sumCr=0, missing=false, used=0, noPartner=0;
-    lines.forEach(function(l,i){ var d=lineDr(l), c=lineCr(l); sumDr+=d; sumCr+=c; if(d||c){ used++; if(!l.acct) missing=true; else if (BY[l.acct].mgmt && !String(l.partner||'').trim() && !noPartner) noPartner=i+1; } });
+    var noMg = '';
+    lines.forEach(function(l,i){ var d=lineDr(l), c=lineCr(l); sumDr+=d; sumCr+=c; if(d||c){ used++; if(!l.acct) missing=true; else {
+      if (BY[l.acct].mgmt && !String(l.partner||'').trim() && !noPartner) noPartner=i+1;
+      if (!noMg) BY[l.acct].extra.forEach(function(it){ if (!noMg && it.req && !String((l.mg||{})[it.key]||'').trim()) noMg = (i+1)+'번째 줄('+BY[l.acct].name+')에 '+mgName(it.key)+'을(를) 입력하세요'; });
+      if (!noMg) BY[l.acct].extra.forEach(function(it){ var v = String((l.mg||{})[it.key]||'').trim(); if (!noMg && v && MG_BY[it.key].input==='number' && !/^-?\d+(\.\d+)?$/.test(v.replace(/,/g,''))) noMg = (i+1)+'번째 줄의 '+mgName(it.key)+'은(는) 숫자로 입력하세요'; });
+    } } });
     var msg, ok=false;
     if (!db) msg = '저장소에 연결되어야 저장할 수 있습니다';
     else if (!sumDr && !sumCr) msg = '금액을 입력하세요';
     else if (missing) msg = '계정과목을 선택하지 않은 줄이 있습니다';
     else if (noPartner) msg = noPartner+'번째 줄('+BY[lines[noPartner-1].acct].name+')에 거래처를 입력하세요';
+    else if (noMg) msg = noMg;
     else if (sumDr!==sumCr) msg = '차액 '+fmt0(Math.abs(sumDr-sumCr))+'원 · '+(sumDr>sumCr?'대변':'차변')+'이 부족합니다';
     else if (!$('f-date').value) msg = '거래일자를 입력하세요';
     else if (jClosed($('f-date').value)) msg = '일반분개장이 '+LedgerSync.closedDate('journal')+'까지 마감되어 이 날짜에는 저장할 수 없습니다';
@@ -871,7 +975,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
     var doc = {
       no: nextNo(date), date: date,
       memo: $('f-memo').value.trim(),
-      lines: lines.filter(function(l){ return lineDr(l)||lineCr(l); }).map(function(l){ return {acct:l.acct, partner:String(l.partner||'').trim(), dr:lineDr(l), cr:lineCr(l), files:(l.files||[]).map(function(f){ return {id:f.id, name:f.name, type:f.type, size:f.size||0}; })}; }),
+      lines: lines.filter(function(l){ return lineDr(l)||lineCr(l); }).map(function(l){ return {acct:l.acct, partner:String(l.partner||'').trim(), mg:lineMg(l), dr:lineDr(l), cr:lineCr(l), files:(l.files||[]).map(function(f){ return {id:f.id, name:f.name, type:f.type, size:f.size||0}; })}; }),
       total: c.sumDr, createdAt: new Date().toISOString()
     };
     var attempt = function(retry){
@@ -947,7 +1051,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         '</div></div><div style="overflow-x:auto"><table style="min-width:720px"><thead><tr><th>계정과목</th><th>거래처</th><th class="drc" style="text-align:right">차변</th><th class="crc" style="text-align:right">대변</th><th>증빙</th></tr></thead><tbody>'+
         (e.lines||[]).map(function(l){
           var fs = Array.isArray(l.files) ? l.files : [];
-          return '<tr><td>'+esc(acctText(l.acct))+'</td><td>'+esc(linePartner(l, e))+'</td><td class="num drc">'+fmt(l.dr)+'</td><td class="num crc">'+fmt(l.cr)+'</td>'+
+          return '<tr><td>'+esc(acctText(l.acct))+(mgText(l)?'<span class="mgtxt">'+esc(mgText(l))+'</span>':'')+'</td><td>'+esc(linePartner(l, e))+'</td><td class="num drc">'+fmt(l.dr)+'</td><td class="num crc">'+fmt(l.cr)+'</td>'+
             '<td>'+(fs.length ? '<div class="chips">'+fs.map(function(f){ return fileChip(f, false); }).join('')+'</div>' : '<span class="muted">–</span>')+'</td></tr>';
         }).join('')+
         '</tbody></table></div></article>';
@@ -967,8 +1071,8 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   $('j-q').addEventListener('input', renderJournal);
 
   $('csv').addEventListener('click', function(){
-    var rows = [['전표번호','일자','적요','거래처','계정코드','계정과목','차변','대변']];
-    filteredJournal().forEach(function(e){ (e.lines||[]).forEach(function(l){ rows.push([e.no,e.date,e.memo,linePartner(l, e),l.acct,BY[l.acct]?BY[l.acct].name:'',l.dr||0,l.cr||0]); }); });
+    var rows = [['전표번호','일자','적요','거래처','계정코드','계정과목','차변','대변','관리항목']];
+    filteredJournal().forEach(function(e){ (e.lines||[]).forEach(function(l){ rows.push([e.no,e.date,e.memo,linePartner(l, e),l.acct,BY[l.acct]?BY[l.acct].name:'',l.dr||0,l.cr||0,mgText(l)]); }); });
     var csv = '﻿' + rows.map(function(r){ return r.map(function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
     if (!window.claude || !claude.use){ showNotice('이 화면에서는 파일 내려받기를 쓸 수 없습니다.', 'err'); return; }
     claude.use('downloads').then(function(dl){
@@ -1160,9 +1264,12 @@ tr.lsub td{font-weight:700;background:#fafbfc}
     inp.value = acctLabel(c);
   }
   function afterLineAcct(tr, code){
-    var a = BY[code];
+    var a = BY[code], i = +tr.dataset.i;
     tr.querySelector('[data-k="partner"]').placeholder = a && a.mgmt ? '거래처 입력 (필수)' : '선택 사항';
+    var had = !!(tr.nextElementSibling && tr.nextElementSibling.classList.contains('mgrow'));
+    if (had || (a && a.extra.length)){ renderLines(); tr = document.querySelector('#lines tr[data-i="'+i+'"]:not(.mgrow):not(.attrow)') || tr; }
     hideNotice(); updateStatus();
+    return tr;
   }
   function comboPick(a, moveFocus){
     var inp = combo.input; if (!inp || !a) return;
@@ -1173,7 +1280,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
     else if (sc==='partner'){ partnerCode = a.code; selPartner=''; renderPartner(); }
     else {
       var tr = inp.closest('tr'), i = +tr.dataset.i;
-      lines[i].acct = a.code; afterLineAcct(tr, a.code);
+      lines[i].acct = a.code; tr = afterLineAcct(tr, a.code);
       if (moveFocus){
         var nxt = a.mgmt ? tr.querySelector('[data-k="partner"]') : tr.querySelector('[data-k="amt"]');
         if (nxt) nxt.focus();
@@ -1236,7 +1343,7 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   }
 
   // ---------- 계정과목 (트리 + 추가) ----------
-  var accCol = null, treeClosed = {}, pendingAcctDel = null;
+  var accCol = null, mgaCol = null, mgtCol = null, treeClosed = {}, pendingAcctDel = null;
   function usageCounts(){
     var u = {}; entries.forEach(function(e){ (e.lines||[]).forEach(function(l){ u[l.acct] = (u[l.acct]||0)+1; }); }); return u;
   }
@@ -1252,8 +1359,8 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         ? '<span class="muted" style="font-size:13px">지울까요?</span><button type="button" class="btn sm danger" data-adel="'+a.code+'">삭제</button><button type="button" class="btn sm" data-acancel="1">취소</button>'
         : (canDel ? '<button type="button" class="btn sm" data-aask="'+a.code+'" aria-label="'+esc(a.label)+' 삭제">삭제</button>' : ''));
       return '<li class="leaf"><span class="mono">'+a.code+'</span><span class="nm">'+esc(a.name)+'</span>'+
-        '<em class="tag'+(a.custom?' hot':'')+'">'+(a.custom?'추가':'기본')+'</em>'+(a.mgmt?'<em class="tag">거래처</em>':'')+
-        '<span class="sp"></span><span class="muted" style="font-size:12px">'+(n?'전표 '+n+'줄 사용':'미사용')+'</span>'+del+'</li>';
+        '<em class="tag'+(a.custom?' hot':'')+'">'+(a.custom?'추가':'기본')+'</em>'+a.items.map(function(it){ return '<em class="tag" title="관리항목'+(it.req?' (필수)':'')+'">'+esc(mgName(it.key))+(it.req?' *':'')+'</em>'; }).join('')+
+        '<span class="sp"></span><span class="muted" style="font-size:12px">'+(n?'전표 '+n+'줄 사용':'미사용')+'</span><button type="button" class="btn sm" data-mgpick="'+a.code+'" aria-label="'+esc(a.label)+' 관리항목 설정">관리항목</button>'+del+'</li>';
     };
     var det = function(key, cls, title, count, inner){
       var open = q ? true : !treeClosed[key];
@@ -1294,11 +1401,14 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   }, true);
   $('tree').addEventListener('click', function(e){
     var a = e.target.closest('[data-aask]'), d = e.target.closest('[data-adel]'), c = e.target.closest('[data-acancel]');
+    var mp = e.target.closest('[data-mgpick]');
+    if (mp){ mgCode = mp.dataset.mgpick; renderMgPanel(); $('mgPanel').scrollIntoView({block:'nearest'}); $('mg-acct').focus(); return; }
     if (a){ pendingAcctDel = a.dataset.aask; renderAcctTree(); }
     else if (c){ pendingAcctDel = null; renderAcctTree(); }
     else if (d && accCol){
       var code = d.dataset.adel; pendingAcctDel = null; d.disabled = true;
       if (usageCounts()[code]){ acctMsg('전표에 쓰인 계정은 지울 수 없습니다.', 'err'); renderAcctTree(); return; }
+      if (mgaCol && mgAcctCfg[code]) mgaCol.doc(code).delete();
       accCol.doc(code).delete().then(function(){ acctMsg('계정 '+code+'을(를) 지웠습니다.', 'ok'); })
         .catch(function(){ acctMsg('계정을 지우지 못했습니다. 잠시 후 다시 시도하세요.', 'err'); renderAcctTree(); });
     }
@@ -1366,8 +1476,78 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   });
   fillGroups();
 
+  // ----- 계정별 관리항목 설정 패널 -----
+  var mgCode = '108';
+  function mgMsg(text, kind){ var m = $('mg-msg'); if (!text){ m.hidden = true; return; } m.textContent = text; m.className = 'notice '+kind; m.hidden = false; }
+  function renderMgPanel(){
+    if (!BY[mgCode]) mgCode = ACCTS[0] ? ACCTS[0].code : '';
+    $('mg-acct').innerHTML = TYPES.map(function(t){
+      return '<optgroup label="'+t+'">'+ACCTS.filter(function(a){ return a.type===t; }).map(function(a){
+        return '<option value="'+a.code+'"'+(a.code===mgCode?' selected':'')+'>'+esc(a.label)+(a.items.length?' ('+a.items.length+')':'')+'</option>'; }).join('')+'</optgroup>';
+    }).join('');
+    var a = BY[mgCode], items = a ? a.items : [];
+    $('mg-rows').innerHTML = items.length ? items.map(function(it){
+      return '<tr><td>'+esc(mgName(it.key))+' <span class="muted" style="font-size:11px">'+esc(MG_INPUT[MG_BY[it.key].input]||'')+'</span></td>'+
+        '<td class="c"><input type="checkbox" data-mgreq="'+esc(it.key)+'"'+(it.req?' checked':'')+' aria-label="'+esc(mgName(it.key))+' 필수"'+(mgaCol?'':' disabled')+'></td>'+
+        '<td class="c"><button type="button" class="btn sm" data-mgdel="'+esc(it.key)+'"'+(mgaCol?'':' disabled')+'>삭제</button></td></tr>';
+    }).join('') : '<tr><td colspan="3" class="muted">관리항목이 없어요. 아래에서 추가하세요.</td></tr>';
+    var have = {}; items.forEach(function(it){ have[it.key] = 1; });
+    var left = MG_TYPES.filter(function(t){ return !have[t.key]; });
+    $('mg-add-key').innerHTML = left.length ? left.map(function(t){ return '<option value="'+esc(t.key)+'">'+esc(t.name)+'</option>'; }).join('') : '<option value="">더 추가할 항목이 없어요</option>';
+    $('mg-add').disabled = !left.length || !mgaCol;
+    var used = mgTypeUse();
+    $('mgt-list').innerHTML = MG_TYPES.map(function(t){
+      var tag = '<em class="tag'+(t.base?'':' hot')+'" title="'+(t.base?'기본':'추가')+' · '+esc(MG_INPUT[t.input])+'">'+esc(t.name)+'</em>';
+      if (t.base) return tag;
+      return '<span class="row" style="gap:4px;flex-wrap:nowrap">'+tag+(used[t.key] ? '<span class="muted" style="font-size:11px">'+used[t.key]+'개 계정</span>' :
+        '<button type="button" class="btn sm" data-mgtdel="'+esc(t.key)+'"'+(mgtCol?'':' disabled')+' aria-label="'+esc(t.name)+' 종류 삭제">삭제</button>')+'</span>';
+    }).join('');
+    $('mgt-add').disabled = !mgtCol;
+  }
+  function mgTypeUse(){ var u = {}; ACCTS.forEach(function(a){ a.items.forEach(function(it){ u[it.key] = (u[it.key]||0)+1; }); }); return u; }
+  function saveMg(code, items, msg){
+    if (!mgaCol) return;
+    mgaCol.doc(code).set({ code: code, items: items, updatedAt: new Date().toISOString() })
+      .then(function(){ mgMsg(msg, 'ok'); }).catch(function(){ mgMsg('저장하지 못했습니다. 잠시 후 다시 시도하세요.', 'err'); });
+  }
+  function curItems(){ return (BY[mgCode] ? BY[mgCode].items : []).map(function(it){ return {key:it.key, req:!!it.req}; }); }
+  $('mg-acct').addEventListener('change', function(){ mgCode = $('mg-acct').value; mgMsg(''); renderMgPanel(); });
+  $('mg-add').addEventListener('click', function(){
+    var k = $('mg-add-key').value; if (!k || !MG_BY[k]) return;
+    var items = curItems(); if (items.some(function(it){ return it.key===k; })) return;
+    items.push({ key:k, req:$('mg-add-req').checked });
+    $('mg-add-req').checked = false;
+    saveMg(mgCode, items, acctText(mgCode)+'에 「'+mgName(k)+'」'+(items[items.length-1].req?' (필수)':'')+' 관리항목을 추가했습니다.');
+  });
+  $('mg-rows').addEventListener('change', function(e){
+    var k = e.target.dataset.mgreq; if (!k) return;
+    var items = curItems(); items.forEach(function(it){ if (it.key===k) it.req = e.target.checked; });
+    saveMg(mgCode, items, '「'+mgName(k)+'」을(를) '+(e.target.checked?'필수':'선택')+' 관리항목으로 바꿨습니다.');
+  });
+  $('mg-rows').addEventListener('click', function(e){
+    var b = e.target.closest('[data-mgdel]'); if (!b) return;
+    var k = b.dataset.mgdel;
+    saveMg(mgCode, curItems().filter(function(it){ return it.key!==k; }), acctText(mgCode)+'에서 「'+mgName(k)+'」 관리항목을 뺐습니다. 이미 저장한 전표의 값은 그대로 남아요.');
+  });
+  $('mgt-add').addEventListener('click', function(){
+    var name = $('mgt-name').value.trim();
+    if (!name){ mgMsg('새 관리항목 이름을 입력하세요.', 'err'); return; }
+    if (MG_TYPES.some(function(t){ return t.name===name; })){ mgMsg('「'+name+'」 관리항목이 이미 있습니다.', 'err'); return; }
+    var key = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+    mgtCol.doc(key).set({ key:key, name:name, input:$('mgt-input').value, createdAt:new Date().toISOString() })
+      .then(function(){ $('mgt-name').value = ''; mgMsg('「'+name+'」 관리항목 종류를 추가했습니다. 위에서 계정에 붙여 쓰세요.', 'ok'); })
+      .catch(function(){ mgMsg('추가하지 못했습니다. 잠시 후 다시 시도하세요.', 'err'); });
+  });
+  $('mgt-list').addEventListener('click', function(e){
+    var b = e.target.closest('[data-mgtdel]'); if (!b) return;
+    var k = b.dataset.mgtdel;
+    if (mgTypeUse()[k]){ mgMsg('계정에 붙어 있는 관리항목은 지울 수 없습니다.', 'err'); return; }
+    if (!confirm('「'+mgName(k)+'」 관리항목 종류를 지울까요?')) return;
+    mgtCol.doc(k).delete().then(function(){ mgMsg('관리항목 종류를 지웠습니다.', 'ok'); });
+  });
+
   function renderViews(){
-    if (tab==='accts'){ renderAcctTree(); refreshAcctForm(); }
+    if (tab==='accts'){ renderAcctTree(); refreshAcctForm(); renderMgPanel(); }
     if (tab==='journal') renderJournal();
     else if (tab==='ledger') renderLedger();
     else if (tab==='partner') renderPartner();
@@ -1401,12 +1581,13 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         { h: '계정코드', req: true, text: true, note: '숫자 3자리 (참고-계정과목 시트)', ex: '819', w: 9 },
         { h: '거래처', note: '외상매출금·외상매입금·미수금·미지급금 등 거래처 관리 계정은 꼭 적어요', ex: '○○빌딩', w: 14 },
         { h: '차변', note: '차변 금액 (대변과 둘 중 하나만)', ex: 1000000, w: 12 },
-        { h: '대변', note: '대변 금액 (차변과 둘 중 하나만)', ex: '', w: 12 }
+        { h: '대변', note: '대변 금액 (차변과 둘 중 하나만)', ex: '', w: 12 },
+        { h: '관리항목', note: '거래처 말고 그 계정의 관리항목을 「이름=값」으로, 여러 개는 ; 로 구분 (참고-관리항목 시트). 필수 관리항목은 꼭 적어요', ex: '', w: 30 }
       ],
       examples: [
         ['1', '2026-12-25', '12월 임차료 이체 (세금계산서)', '819', '', 1000000, ''],
         ['1', '', '', '135', '', 100000, ''],
-        ['1', '', '', '103', '', '', 1100000],
+        ['1', '', '', '103', '', '', 1100000, '금융기관=국민은행; 예적금계좌=123-45-6789'],
         ['2', '2026-12-26', '카드로 소모품 구입', '830', '', 50000, ''],
         ['2', '', '', '253', '○○카드', '', 50000]
       ]
@@ -1417,13 +1598,16 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         { h: '계정명', req: true, note: '계정 이름 (이미 있는 이름은 안 돼요)', ex: '접대비', w: 16 },
         { h: '구분', req: true, note: TYPES.join(' / '), ex: '비용', w: 8 },
         { h: '소분류', note: '예: ' + Object.keys(GROUPS).map(function(t){ return GROUPS[t].map(function(g){ return g[0]; }).join(', '); }).join(' / ') + ' (비우면 구분의 첫 소분류)', ex: '판매비와관리비', w: 22 },
-        { h: '거래처관리', note: 'Y면 전표에 거래처를 꼭 적어야 해요 (채권·채무 계정). 비우면 N', ex: 'N', w: 9 }
+        { h: '거래처관리', note: 'Y면 전표에 거래처를 꼭 적어야 해요 (채권·채무 계정). 비우면 N. 관리항목 칸을 적으면 그쪽을 따라요', ex: 'N', w: 9 },
+        { h: '관리항목', note: '관리항목 이름을 쉼표로, 필수는 이름 뒤에 * (예: 거래처*, 차입금관리번호*, 만기일자). 참고-관리항목 시트', ex: '', w: 30 }
       ],
-      examples: [['813', '접대비', '비용', '판매비와관리비', 'N'], ['293', '장기차입금', '부채', '비유동부채', 'Y']]
+      examples: [['813', '접대비', '비용', '판매비와관리비', 'N', ''], ['293', '장기차입금', '부채', '비유동부채', 'Y', '거래처*, 차입금관리번호*, 만기일자']]
     }],
     refs: function(){
-      return [{ name: '계정과목', head: ['계정코드', '계정명', '구분', '소분류', '거래처관리'], widths: [10, 18, 8, 24, 10],
-        rows: ACCTS.map(function(a){ return [a.code, a.name, a.type, a.group, a.mgmt ? 'Y' : '']; }) }];
+      return [{ name: '계정과목', head: ['계정코드', '계정명', '구분', '소분류', '거래처관리', '관리항목'], widths: [10, 18, 8, 24, 10, 36],
+        rows: ACCTS.map(function(a){ return [a.code, a.name, a.type, a.group, a.mgmt ? 'Y' : '', a.items.map(function(it){ return mgName(it.key) + (it.req ? '*' : ''); }).join(', ')]; }) },
+        { name: '관리항목', head: ['관리항목', '입력 형식', '고를 수 있는 값'], widths: [16, 10, 40],
+        rows: MG_TYPES.map(function(t){ return [t.name, MG_INPUT[t.input], (t.options || []).join(', ')]; }) }];
     },
     upload: function(book){
       var X = LedgerSync.xl, errors = [], accts = [], newBy = {}, names = {};
@@ -1438,8 +1622,21 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         if (TYPES.indexOf(type) < 0) errors.push(at + '구분은 ' + TYPES.join('·') + ' 중 하나로 적어 주세요');
         else if (group && !GROUPS[type].some(function(g){ return g[0] === group; })) errors.push(at + type + '의 소분류는 ' + GROUPS[type].map(function(g){ return g[0]; }).join(' / ') + ' 중 하나예요');
         if (mg && mg !== 'Y' && mg !== 'N') errors.push(at + '거래처관리는 Y 또는 N으로 적어 주세요');
+        var its = null, mgs = X.str(r['관리항목']);
+        if (mgs){
+          its = [];
+          mgs.split(/[,，]/).map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(x){
+            var req = /\*$/.test(x), nm = x.replace(/\*$/, '').trim(), t = MG_TYPES.filter(function(y){ return y.name === nm; })[0];
+            if (!t) errors.push(at + '관리항목 「' + nm + '」이(가) 없어요 (참고-관리항목 시트)');
+            else if (its.some(function(y){ return y.key === t.key; })) errors.push(at + '관리항목 「' + nm + '」을(를) 두 번 적었어요');
+            else its.push({ key: t.key, req: req });
+          });
+        }
         if (errors.length === n){
-          var a = { code: code, name: name, type: type, group: group || GROUPS[type][0][0], mgmt: mg === 'Y', createdAt: new Date().toISOString() };
+          var a = { code: code, name: name, type: type, group: group || GROUPS[type][0][0], mgmt: its ? its.some(function(y){ return y.key === 'partner' && y.req; }) : mg === 'Y', createdAt: new Date().toISOString() };
+          a._items = its || (mg === 'Y' ? [{ key: 'partner', req: true }] : []);
+          a._mgSet = !!its;
+          a.extra = a._items.filter(function(y){ return y.key !== 'partner'; });
           accts.push(a); newBy[code] = a; names[name] = 1;
         }
       });
@@ -1468,8 +1665,25 @@ tr.lsub td{font-weight:700;background:#fafbfc}
           if (!d && !c) { errors.push(la + '차변 또는 대변 금액을 적어 주세요'); return; }
           if (d && c) { errors.push(la + '차변과 대변 중 하나만 적어 주세요'); return; }
           if (a.mgmt && !partner) { errors.push(la + a.name + '(' + a.code + ')은(는) 거래처를 꼭 적어야 해요'); return; }
+          var mgv = {}, bad = false, have = {};
+          a.extra.forEach(function(it){ have[mgName(it.key)] = it.key; });
+          X.str(r['관리항목']).split(/[;；]/).map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(x){
+            var eq = x.indexOf('='), nm = eq < 0 ? x : x.slice(0, eq).trim(), v = eq < 0 ? '' : x.slice(eq + 1).trim(), k = have[nm];
+            if (eq < 0) { errors.push(la + '관리항목은 「이름=값」으로 적어 주세요 (' + x + ')'); bad = true; return; }
+            if (nm === '거래처') { errors.push(la + '거래처는 거래처 칸에 적어 주세요'); bad = true; return; }
+            if (!k) { errors.push(la + a.name + '(' + a.code + ')에는 「' + nm + '」 관리항목이 없어요'); bad = true; return; }
+            var t = MG_BY[k];
+            if (t.input === 'date') { var dv = X.date(v); if (!dv) { errors.push(la + nm + '은(는) 날짜로 적어 주세요'); bad = true; return; } v = dv; }
+            if (t.input === 'number' && !/^-?\d+(\.\d+)?$/.test(v.replace(/,/g, ''))) { errors.push(la + nm + '은(는) 숫자로 적어 주세요'); bad = true; return; }
+            if (t.input === 'number') v = v.replace(/,/g, '');
+            if (t.input === 'select' && (t.options || []).indexOf(v) < 0) { errors.push(la + nm + '은(는) ' + t.options.join('·') + ' 중 하나로 적어 주세요'); bad = true; return; }
+            if (v) mgv[k] = v;
+          });
+          if (bad) return;
+          var miss = a.extra.filter(function(it){ return it.req && !mgv[it.key]; });
+          if (miss.length) { errors.push(la + a.name + '(' + a.code + ')은(는) 관리항목 ' + miss.map(function(it){ return mgName(it.key); }).join('·') + '을(를) 꼭 적어야 해요'); return; }
           dr += d; cr += c;
-          ls.push({ acct: a.code, partner: partner, dr: d, cr: c, files: [] });
+          ls.push({ acct: a.code, partner: partner, mg: mgv, dr: d, cr: c, files: [] });
         });
         if (errors.length === n){
           if (ls.length < 2) errors.push(at + '전표는 최소 두 줄이 필요해요');
@@ -1481,7 +1695,11 @@ tr.lsub td{font-weight:700;background:#fafbfc}
         errors: errors, count: accts.length + docs.length,
         summary: [accts.length ? '계정과목 ' + accts.length + '개' : '', docs.length ? '전표 ' + docs.length + '건' : ''].filter(Boolean).join(', '),
         apply: function(){
-          accts.forEach(function(a){ accCol.doc(a.code).set(a); });   // 계정 먼저 (전표에서 쓰도록)
+          accts.forEach(function(a){   // 계정 먼저 (전표에서 쓰도록)
+            var its = a._items, set = a._mgSet; delete a._items; delete a._mgSet; delete a.extra;
+            accCol.doc(a.code).set(a);
+            if (set && mgaCol) mgaCol.doc(a.code).set({ code: a.code, items: its, updatedAt: new Date().toISOString() });
+          });
           var nos = [];
           docs.sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function(d){
             d.no = nextNo(d.date); d.createdAt = new Date().toISOString(); nos.push(d.no);
@@ -1498,13 +1716,23 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   claude.use('assets').then(function(a){ assets = a; renderLines(); }).catch(function(){});
   claude.use('db').then(function(d){
     if (!d){ setStore('저장 불가', 'off'); showNotice('이 화면에서는 저장소를 쓸 수 없어 전표가 저장되지 않습니다.', 'err'); return; }
-    db = d; col = db.collection('entries'); accCol = db.collection('accounts');
+    db = d; col = db.collection('entries'); accCol = db.collection('accounts'); mgaCol = db.collection('mgmtAccts'); mgtCol = db.collection('mgmtTypes');
     setStore('저장소 연결됨', 'on'); updateStatus();
     accCol.onSnapshot(function(snap){
       customAccts = snap.docs.map(function(x){ var v = x.data()||{}; return {code:String(v.code||x.id), name:v.name, type:v.type, group:v.group, mgmt:!!v.mgmt}; });
       rebuildAccts();
       lines.forEach(function(l){ var inp = $('acct-'+l.id); if (inp && document.activeElement!==inp && BY[l.acct]) inp.value = BY[l.acct].label; });
       renderViews();
+    }, function(){});
+    mgtCol.onSnapshot(function(snap){
+      mgCustom = snap.docs.map(function(x){ var v = x.data()||{}; return {key:String(v.key||x.id), name:v.name, input:v.input}; });
+      rebuildMg(); renderLines(); renderViews();
+    }, function(){});
+    mgaCol.onSnapshot(function(snap){
+      mgAcctCfg = {};
+      snap.docs.forEach(function(x){ var v = x.data()||{}; var code = String(v.code||x.id);
+        mgAcctCfg[code] = { items: (Array.isArray(v.items)?v.items:[]).filter(function(it){ return it && it.key; }).map(function(it){ return {key:String(it.key), req:!!it.req}; }) }; });
+      applyMg(); renderLines(); renderViews();
     }, function(){});
     col.onSnapshot(function(snap){
       entries = snap.docs.map(function(x){ var v = x.data()||{}; return {id:x.id, no:v.no, date:v.date, memo:v.memo, partner:v.partner, lines:Array.isArray(v.lines)?v.lines:[], total:v.total, auto:!!v.auto}; });
