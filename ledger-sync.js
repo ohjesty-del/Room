@@ -39,8 +39,8 @@
     altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note, countId? } ] } (countId = 재고조정의 근거 실사)
     stockCounts: "easyLedger.stockCounts", // 실사등록 { seq: { "YYYY-MM": 마지막 순번 }, counts: [ { id, code, date, lines: [ { itemCode, qty, note } ] } ] }
     closing: "easyLedger.closing",
-    partners: "easyLedger.partners",  // 거래처 관리 { items: [ { id, code, name, idType, idNo, ceo, zip, addr, phone, bank, account, holder, status, closeDate, checkedAt } ] }
-    settings: "easyLedger.settings",  // 설정 { ntsServiceKey: 공공데이터포털 인증키 (휴·폐업 조회) }    // 마감 { journal: { date, history: [ { date, at } ] }, easy: { … } }  (date까지 수정 불가)
+    partners: "easyLedger.partners",  // 거래처 관리 { items: [ { id, code, name, idType, idNo, ceo, zip, addr, phone, bank, account, holder, status, taxType, closeDate, checkedAt } ] }
+    settings: "easyLedger.settings",  // 설정 { ntsServiceKey: 공공데이터포털 인증키 (사업자등록상태조회) }    // 마감 { journal: { date, history: [ { date, at } ] }, easy: { … } }  (date까지 수정 불가)
     items: "easyLedger.items"         // 품목 등록 { items: [ { id, code, group, name } ] }   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
@@ -50,7 +50,7 @@
     { file: "inventory.html", icon: "📦", name: "재고 관리", desc: "품목·수불·실사·재고조정" },
     { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
     { file: "closing.html",   icon: "📊", name: "원가계산·법인결산", desc: "제조·매출원가 계산, 결산 정리·재무제표" },
-    { file: "partners.html",  icon: "🤝", name: "거래처 관리",     desc: "거래처 등록·조회, 휴·폐업 조회" }
+    { file: "partners.html",  icon: "🤝", name: "거래처 관리",     desc: "거래처 등록·조회, 사업자등록상태조회" }
   ];
   var itemCache = { raw: undefined, map: {}, list: [] };
   function findItem(code) {

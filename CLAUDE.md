@@ -39,7 +39,7 @@
    - 칸: 거래처코드, 거래처명*, 등록번호 구분(사업자등록번호/주민등록번호 중 선택, **필수**), 대표자명·우편번호·주소·연락처(선택), 계좌(금융기관명·계좌번호·예금주명), 휴·폐업일자.
    - **중복 등록 불가**: 같은 등록번호(같은 구분) 거래처는 저장 막음. 사업자등록번호는 국세청 검증번호 규칙으로, 주민등록번호는 13자리·생년월일 모양으로 확인. 리스트의 주민등록번호는 뒷자리 가림.
    - **거래처코드**: 적으면 그 코드(중복 불가), 비우면 지금 코드 중 끝 숫자가 가장 큰 코드 + 1(앞 글자·자릿수 유지, 처음은 `00001`). 등록 뒤에는 바꿀 수 없음.
-   - **휴·폐업 조회**: 국세청 「사업자등록정보 진위확인 및 상태조회」 공공데이터포털 API(`api.odcloud.kr/api/nts-businessman/v1/status`, POST `{b_no:[…]}` 100개씩, 홈택스 사업자 상태 조회와 같은 자료). 인증키는 화면의 🔑 설정에서 `easyLedger.settings.ntsServiceKey`에 저장. 결과: 01 계속사업자 → 상태 표시·휴폐업일자 공란 / 02 휴업 / 03 폐업 → `end_dt`를 휴·폐업일자로. 인증키가 없으면 홈택스를 열어 직접 적게 안내. 한 건 조회(폼) + 전체 조회(리스트).
+   - **사업자등록상태조회** (사용자 요청: "휴폐업조회가 아니라 홈택스의 사업자등록상태조회" → 사용자 선택: **자동 조회 + 홈택스와 같은 표시**. 홈택스는 다른 프로그램이 결과를 읽지 못하게 막혀 있음(CORS)): 국세청 「사업자등록정보 진위확인 및 상태조회」 공공데이터포털 API(`api.odcloud.kr/api/nts-businessman/v1/status`, POST `{b_no:[…]}` 100개씩, 홈택스 사업자등록상태조회와 같은 자료). 인증키는 화면의 🔑 설정에서 `easyLedger.settings.ntsServiceKey`에 저장. 결과: 01 계속사업자 → 휴폐업일자 공란 / 02 휴업 / 03 폐업 → `end_dt`를 휴·폐업일자로 / 코드 없음 → `unreg`(국세청 미등록 번호). `tax_type`에서 "입니다."를 뺀 과세유형을 `taxType`에 저장. 화면 문장은 홈택스와 같게 `hometaxText()`: "부가가치세 일반과세자 입니다." / "휴업자 (과세유형: …) 입니다." / "폐업자 (과세유형: …, 폐업일자:YYYY-MM-DD) 입니다." / "국세청에 등록되어 있지 않은 사업자등록번호입니다." 리스트 "사업자등록상태" 칸 = 상태 태그 + 과세유형. 인증키가 없으면 홈택스를 열어 직접 적게 안내. 한 건 조회(폼) + 전체 조회(리스트).
    - 매입매출장 거래처 입력 자동완성에 등록 거래처(코드·휴폐업 표시)를 먼저 보여 줌.
 - `ledger-sync.js` — 모든 화면이 함께 쓰는 **데이터 연동 규칙 + 공통 메뉴**
 - 원가계산 탭 하위메뉴: "원가 집계" / "📋 작업지시서" (`closing.html#cost-wo`). 작업지시서는 사용자 확인 후 **입력·수정·삭제·저장 구현 완료** (예시 7건 넣기 버튼은 작업지시서가 하나도 없을 때만 보임). 재고 관리와 연동됨: 생산량 = 생산입고, 투입 자재 = 생산출고. 수불의 "수정"은 `closing.html#cost-wo=작업지시서ID`로 이동.
@@ -58,8 +58,8 @@
    - `easyLedger.vatInputs` — 부가가치세 신고서 직접 입력 칸 (신고 기간별, 아래 4번 참고)
    - `easyLedger.altMoves` — 대체입출고 (`{ seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir: "in"|"out", altType, itemCode, qty, note, countId? } ] }`, `countId` = 재고조정에서 만든 건의 근거 실사)
    - `easyLedger.stockCounts` — 실사등록 (`{ seq: { "YYYY-MM": 마지막 순번 }, counts: [ { id, code, date, lines: [ { itemCode, qty, note } ] } ] }`)
-   - `easyLedger.partners` — 거래처 관리 (`{ items: [ { id, code, name, idType: "biz"|"rrn", idNo(숫자만), ceo, zip, addr, phone, bank, account, holder, status: ""|"ok"|"rest"|"close", closeDate, checkedAt } ] }`)
-   - `easyLedger.settings` — 설정 (`{ ntsServiceKey }` 휴·폐업 조회용 공공데이터포털 인증키)
+   - `easyLedger.partners` — 거래처 관리 (`{ items: [ { id, code, name, idType: "biz"|"rrn", idNo(숫자만), ceo, zip, addr, phone, bank, account, holder, status: ""|"ok"|"rest"|"close"|"unreg", taxType, closeDate, checkedAt } ] }`)
+   - `easyLedger.settings` — 설정 (`{ ntsServiceKey }` 사업자등록상태조회용 공공데이터포털 인증키)
    - `easyLedger.closing` — 마감일 (아래 "마감" 참고)
    - `easyLedger.items` — 품목 등록 (`{ items: [ { id, code, group, name } ] }`)
    - `easyLedger.workOrders` — 작업지시서 (`{ seq: { "YYYY-MM": 마지막 순번 }, orders: [ { id, code, date, pkind, pcode, product, qty, unit, lines: [ { kind, code, name, qty, unit, note } ] } ] }`, `pcode`·`code`는 품목코드(선택), 있으면 `product`·`name`은 저장하지 않음)

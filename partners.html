@@ -68,6 +68,10 @@
   .tag.rest { background: var(--orange-soft); color: var(--orange); }
   .tag.close { background: var(--red-soft); color: var(--red); }
   .tag.none { background: #eef2f6; color: var(--muted); font-weight: 500; }
+  .tag.unreg { background: var(--red-soft); color: var(--red); font-weight: 500; }
+  .hometax { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line, #e3e8ef); border-radius: 6px; background: #f8fafc; font-size: 13px; }
+  .hometax small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  td .ttype { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }
   .empty { text-align: center; color: var(--muted); padding: 30px 0; }
   .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
   .keybox { background: #f7f9fc; border: 1px dashed #cbd2d9; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
@@ -144,15 +148,19 @@
         </div>
       </div>
 
-      <h3>휴·폐업 (홈택스 사업자 상태 조회)</h3>
+      <h3>사업자등록상태 (홈택스 사업자등록상태조회)</h3>
       <div class="fgrid">
         <div class="wide">
-          <label for="pCloseDate">휴·폐업일자 <span id="pStatusTag"></span></label>
           <div class="inline">
-            <input type="date" id="pCloseDate">
-            <button type="button" id="btnCheck" title="국세청 사업자등록 상태조회로 휴업·폐업 여부를 확인해요">🔎 휴·폐업 조회</button>
+            <button type="button" id="btnCheck" title="홈택스 사업자등록상태조회와 같은 국세청 자료로 사업자등록상태(과세유형·휴업·폐업)를 확인해요">🔎 사업자등록상태조회</button>
+            <span id="pStatusTag"></span>
           </div>
-          <div class="hint" id="pCheckHint">휴업·폐업이 아니면 비워 두세요.</div>
+          <div class="hometax" id="pStateText" hidden></div>
+        </div>
+        <div class="wide">
+          <label for="pCloseDate">휴·폐업일자</label>
+          <input type="date" id="pCloseDate">
+          <div class="hint" id="pCheckHint">계속사업자면 비워 두세요. 조회하면 폐업일자가 자동으로 들어가요.</div>
         </div>
       </div>
 
@@ -174,23 +182,24 @@
           <option value="ok">계속사업자</option>
           <option value="rest">휴업</option>
           <option value="close">폐업</option>
+          <option value="unreg">미등록 번호</option>
           <option value="none">조회 안 함</option>
         </select>
-        <button type="button" id="btnCheckAll" class="noprint" title="사업자등록번호가 있는 거래처를 한 번에 조회해요">🔎 전체 휴·폐업 조회</button>
+        <button type="button" id="btnCheckAll" class="noprint" title="사업자등록번호가 있는 거래처를 한 번에 조회해요">🔎 전체 사업자등록상태조회</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead><tr>
             <th>거래처코드</th><th>거래처명</th><th>등록번호</th><th>대표자</th><th>연락처</th><th>우편번호</th><th>주소</th>
-            <th>금융기관</th><th>계좌번호</th><th>예금주</th><th>상태</th><th>휴·폐업일자</th>
+            <th>금융기관</th><th>계좌번호</th><th>예금주</th><th>사업자등록상태</th><th>휴·폐업일자</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <p class="note">줄을 누르면 왼쪽에서 수정할 수 있어요. 주민등록번호는 리스트에서 뒷자리를 가려서 보여 줘요 (이 컴퓨터의 브라우저에만 저장돼요).</p>
       <details class="keybox noprint" id="keyBox">
-        <summary>🔑 휴·폐업 조회 설정 (공공데이터포털 인증키)</summary>
-        <p style="margin:8px 0">휴·폐업 조회는 국세청이 공공데이터포털(data.go.kr)에 제공하는 <b>「국세청_사업자등록정보 진위확인 및 상태조회 서비스」</b>를 써요. 홈택스 '사업자 상태 조회'와 같은 국세청 자료예요.</p>
+        <summary>🔑 사업자등록상태조회 설정 (공공데이터포털 인증키)</summary>
+        <p style="margin:8px 0">홈택스는 다른 프로그램이 조회 결과를 직접 읽어 가지 못하게 막혀 있어요. 그래서 국세청이 공공데이터포털(data.go.kr)에 제공하는 <b>「국세청_사업자등록정보 진위확인 및 상태조회 서비스」</b>로 자동 조회해요. 홈택스 <b>'사업자등록상태조회'</b>와 같은 국세청 자료이고, 결과도 홈택스와 같은 문장으로 보여 드려요.</p>
         <ol style="margin:4px 0 8px;padding-left:20px">
           <li>data.go.kr 회원가입 → "국세청_사업자등록정보" 검색 → <b>활용신청</b> (무료, 보통 바로 승인)</li>
           <li>마이페이지 → 개발계정 → 그 서비스의 <b>일반 인증키(Decoding)</b>를 복사</li>
@@ -201,7 +210,7 @@
           <button type="button" id="btnKeySave">저장</button>
         </div>
         <p class="hint" id="keyHint"></p>
-        <p class="hint">인증키가 없으면 '휴·폐업 조회'를 눌렀을 때 홈택스 사업자 상태 조회 화면을 열어 드려요. 거기서 확인한 날짜를 직접 적으면 돼요.</p>
+        <p class="hint">인증키가 없으면 '사업자등록상태조회'를 눌렀을 때 홈택스를 열어 드려요. 거기서 확인한 휴·폐업일자를 직접 적으면 돼요.</p>
       </details>
     </section>
   </div>
@@ -214,14 +223,15 @@
   // =====================================================================
   // 거래처 관리 — 원본: easyLedger.partners  { items: [ 거래처 … ] }
   //   거래처 = { id, code, name, idType: "biz"|"rrn", idNo(숫자만), ceo, zip, addr, phone,
-  //             bank, account, holder, status: ""|"ok"|"rest"|"close", closeDate, checkedAt }
+  //             bank, account, holder, status: ""|"ok"|"rest"|"close"|"unreg", taxType, closeDate, checkedAt }
   //   - 등록번호(사업자등록번호·주민등록번호)가 같은 거래처는 두 번 등록할 수 없어요. 거래처코드도 겹칠 수 없어요.
   //   - 거래처코드: 직접 적으면 그 코드, 비우면 지금 있는 코드 중 가장 뒷 번호 + 1 (한 번 정하면 바꾸지 않아요)
-  //   - 휴·폐업: 국세청 사업자 상태조회(공공데이터포털 API)로 확인해서 상태·휴폐업일자를 적어요.
+  //   - 사업자등록상태조회 (사용자 요청: 홈택스 '사업자등록상태조회'와 같은 결과): 국세청 공공데이터포털 API로 확인해서
+  //     상태(계속·휴업·폐업·미등록)·과세유형(taxType, 예: "부가가치세 일반과세자")·휴폐업일자를 적고, 홈택스와 같은 문장으로 보여 줘요.
   // =====================================================================
   var KEY = LedgerSync.KEYS.partners;
   var SET_KEY = LedgerSync.KEYS.settings;
-  var STATUS = { ok: "계속사업자", rest: "휴업", close: "폐업" };
+  var STATUS = { ok: "계속사업자", rest: "휴업", close: "폐업", unreg: "미등록" };
   var list = [];
   var editId = null, idType = "biz";
 
@@ -298,9 +308,22 @@
     if (p.status && STATUS[p.status]) return '<span class="tag ' + p.status + '" title="' + (p.checkedAt ? "조회일 " + esc(p.checkedAt) : "") + '">' + STATUS[p.status] + "</span>";
     return p.idType === "rrn" ? '<span class="tag none">개인</span>' : '<span class="tag none">조회 안 함</span>';
   }
-  var formStatus = { status: "", checkedAt: "" };
+  // 홈택스 사업자등록상태조회 결과와 같은 문장
+  //   계속: "부가가치세 일반과세자 입니다." / 휴업: "휴업자 (과세유형: …) 입니다." / 폐업: "폐업자 (과세유형: …, 폐업일자:YYYY-MM-DD) 입니다."
+  function hometaxText(p) {
+    var tt = p.taxType || "";
+    if (p.status === "ok") return (tt || "계속사업자") + " 입니다.";
+    if (p.status === "rest") return "휴업자 (과세유형: " + (tt || "-") + (p.closeDate ? ", 휴업일자:" + p.closeDate : "") + ") 입니다.";
+    if (p.status === "close") return "폐업자 (과세유형: " + (tt || "-") + (p.closeDate ? ", 폐업일자:" + p.closeDate : "") + ") 입니다.";
+    if (p.status === "unreg") return "국세청에 등록되어 있지 않은 사업자등록번호입니다.";
+    return "";
+  }
+  var formStatus = { status: "", taxType: "", checkedAt: "" };
   function paintFormStatus() {
-    $("pStatusTag").innerHTML = formStatus.status ? statusTag(formStatus) + (formStatus.checkedAt ? ' <span class="hint">(' + esc(formStatus.checkedAt) + " 조회)</span>" : "") : "";
+    $("pStatusTag").innerHTML = formStatus.status ? statusTag(formStatus) : "";
+    var t = formStatus.status ? hometaxText({ status: formStatus.status, taxType: formStatus.taxType, closeDate: $("pCloseDate").value }) : "";
+    $("pStateText").hidden = !t;
+    $("pStateText").innerHTML = t ? esc(fmtId("biz", digits($("pIdNo").value))) + " — " + esc(t) + (formStatus.checkedAt ? "<small>" + esc(formStatus.checkedAt) + " 조회 · 국세청 사업자등록상태</small>" : "") : "";
   }
 
   // ---------- 화면 ----------
@@ -311,7 +334,7 @@
     $("pIdLabel").innerHTML = (t === "biz" ? "사업자등록번호" : "주민등록번호") + ' <span class="req">*</span>';
     $("pIdNo").placeholder = t === "biz" ? "123-45-67890" : "900101-1234567";
     $("btnCheck").disabled = t !== "biz";
-    $("btnCheck").title = t === "biz" ? "국세청 사업자등록 상태조회로 휴업·폐업 여부를 확인해요" : "주민등록번호(개인)는 휴·폐업 조회 대상이 아니에요";
+    $("btnCheck").title = t === "biz" ? "홈택스 사업자등록상태조회와 같은 국세청 자료로 사업자등록상태(과세유형·휴업·폐업)를 확인해요" : "주민등록번호(개인)는 사업자등록상태조회 대상이 아니에요";
     checkIdField();
   }
   function checkIdField() {
@@ -333,11 +356,11 @@
     $("pCode").value = ""; $("pCode").readOnly = false;
     FIELDS.forEach(function (f) { $(f[0]).value = ""; });
     $("pIdNo").value = ""; $("pCloseDate").value = "";
-    formStatus = { status: "", checkedAt: "" }; paintFormStatus();
+    formStatus = { status: "", taxType: "", checkedAt: "" }; paintFormStatus();
     setIdType("biz");
     $("formTitle").textContent = "거래처 등록";
     $("btnSave").textContent = "+ 등록"; $("btnCancel").hidden = true; $("btnDelete").hidden = true;
-    $("pCheckHint").textContent = "휴업·폐업이 아니면 비워 두세요.";
+    $("pCheckHint").textContent = "계속사업자면 비워 두세요. 조회하면 폐업일자가 자동으로 들어가요.";
     paintCodeHint();
   }
   function editPartner(id) {
@@ -349,7 +372,7 @@
     setIdType(p.idType || "biz");
     $("pIdNo").value = fmtId(p.idType, p.idNo);
     $("pCloseDate").value = p.closeDate || "";
-    formStatus = { status: p.status || "", checkedAt: p.checkedAt || "" }; paintFormStatus();
+    formStatus = { status: p.status || "", taxType: p.taxType || "", checkedAt: p.checkedAt || "" }; paintFormStatus();
     $("formTitle").textContent = "거래처 수정 · " + p.code;
     $("btnSave").textContent = "수정 저장"; $("btnCancel").hidden = false; $("btnDelete").hidden = false;
     msg(""); checkIdField(); paintCodeHint();
@@ -370,9 +393,9 @@
     if (!rec) { msg("이 거래처는 다른 화면에서 지워져서 저장하지 못했어요.", true); resetForm(); return; }
     FIELDS.forEach(function (f) { rec[f[1]] = $(f[0]).value.trim(); });
     rec.idType = idType; rec.idNo = n; rec.closeDate = closeDate;
-    // 휴·폐업 조회를 했으면 그 결과(상태·조회일)를 저장, 안 했으면 예전 상태 그대로 (휴·폐업일자는 직접 적을 수 있어요)
-    if (formStatus.checkedAt) { rec.status = formStatus.status; rec.checkedAt = formStatus.checkedAt; }
-    else { rec.status = rec.status || ""; rec.checkedAt = rec.checkedAt || ""; }
+    // 사업자등록상태조회를 했으면 그 결과(상태·과세유형·조회일)를 저장, 안 했으면 예전 상태 그대로 (휴·폐업일자는 직접 적을 수 있어요)
+    if (formStatus.checkedAt) { rec.status = formStatus.status; rec.taxType = formStatus.taxType || ""; rec.checkedAt = formStatus.checkedAt; }
+    else { rec.status = rec.status || ""; rec.taxType = rec.taxType || ""; rec.checkedAt = rec.checkedAt || ""; }
     if (!editId) list.push(rec);
     if (!save()) { reload(); return; }
     var text = (editId ? "수정했어요 · " : "등록했어요 · ") + rec.code + " " + rec.name;
@@ -401,15 +424,17 @@
         '<td class="mono">' + esc(maskId(p.idType, p.idNo)) + "</td>" +
         "<td>" + esc(p.ceo) + "</td><td>" + esc(p.phone) + "</td><td>" + esc(p.zip) + '</td><td class="addr">' + esc(p.addr) + "</td>" +
         "<td>" + esc(p.bank) + '</td><td class="mono">' + esc(p.account) + "</td><td>" + esc(p.holder) + "</td>" +
-        "<td>" + statusTag(p) + "</td><td>" + esc(p.closeDate || "") + "</td></tr>";
+        '<td title="' + esc(hometaxText(p)) + '">' + statusTag(p) + (p.taxType && p.status !== "unreg" ? '<span class="ttype">' + esc(p.taxType) + "</span>" : "") + "</td><td>" + esc(p.closeDate || "") + "</td></tr>";
     }).join("") : '<tr><td colspan="12" class="empty">' + (list.length ? "검색에 맞는 거래처가 없어요." : "등록된 거래처가 없어요. 왼쪽에서 등록하세요.") + "</td></tr>";
     paintCodeHint();
   }
 
-  // ---------- 휴·폐업 조회 ----------
-  // 국세청 사업자등록 상태조회 (공공데이터포털 odcloud API, 홈택스 '사업자 상태 조회'와 같은 국세청 자료)
+  // ---------- 사업자등록상태조회 ----------
+  // 국세청 사업자등록 상태조회 (공공데이터포털 odcloud API, 홈택스 '사업자등록상태조회'와 같은 국세청 자료)
+  //   홈택스는 다른 프로그램이 결과를 읽어 가지 못하게 막혀 있어서 이 API를 써요 (사용자 결정: 자동 조회 + 홈택스와 같은 표시).
   //   POST https://api.odcloud.kr/api/nts-businessman/v1/status?serviceKey=인증키  { b_no: [ "10자리" … ] } (한 번에 100개까지)
-  //   응답 data[]: b_no, b_stt_cd("01" 계속사업자 / "02" 휴업자 / "03" 폐업자), b_stt, end_dt(폐업일 YYYYMMDD)
+  //   응답 data[]: b_no, b_stt_cd("01" 계속사업자 / "02" 휴업자 / "03" 폐업자), b_stt, end_dt(폐업일 YYYYMMDD),
+  //               tax_type(과세유형 문장, 예: "부가가치세 일반과세자 입니다." / 미등록이면 "국세청에 등록되지 않은 사업자등록번호입니다.")
   var NTS_URL = "https://api.odcloud.kr/api/nts-businessman/v1/status";
   var HOMETAX_URL = "https://hometax.go.kr/";
   function ymd(s) { s = digits(s); return s.length === 8 ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6) : ""; }
@@ -428,8 +453,10 @@
           return r.json();
         }).then(function (j) {
           (j && j.data || []).forEach(function (d) {
-            var cd = d.b_stt_cd, st = cd === "01" ? "ok" : cd === "02" ? "rest" : cd === "03" ? "close" : "";
-            out[digits(d.b_no)] = { status: st, closeDate: st === "close" ? ymd(d.end_dt) : st === "rest" ? ymd(d.end_dt) : "", text: d.b_stt || d.tax_type || "" };
+            var cd = d.b_stt_cd, st = cd === "01" ? "ok" : cd === "02" ? "rest" : cd === "03" ? "close" : "unreg";
+            var tt = String(d.tax_type || "").replace(/\s*입니다\.?\s*$/, "").trim();
+            if (st === "unreg") tt = "";
+            out[digits(d.b_no)] = { status: st, taxType: tt, closeDate: st === "close" || st === "rest" ? ymd(d.end_dt) : "", text: d.tax_type || d.b_stt || "" };
           });
         });
       });
@@ -437,7 +464,7 @@
   }
   function noKeyHelp() {
     $("keyBox").open = true;
-    if (confirm("휴·폐업 조회 인증키가 아직 없어요.\n\n[확인] 홈택스를 새 창으로 열기 → '조회/발급 → 사업자상태 → 사업자등록상태조회'에서 확인한 날짜를 직접 적어 주세요\n[취소] 닫기\n\n인증키를 넣으면 프로그램에서 바로 조회돼요 (오른쪽 아래 '🔑 휴·폐업 조회 설정').")) {
+    if (confirm("사업자등록상태조회 인증키가 아직 없어요.\n\n[확인] 홈택스를 새 창으로 열기 → '조회/발급 → 사업자상태 → 사업자등록상태조회'에서 확인한 휴·폐업일자를 직접 적어 주세요\n[취소] 닫기\n\n인증키를 넣으면 프로그램에서 바로 조회돼요 (오른쪽 아래 '🔑 사업자등록상태조회 설정').")) {
       window.open(HOMETAX_URL, "_blank", "noopener");
     }
   }
@@ -449,19 +476,17 @@
     $("btnCheck").disabled = true; $("pCheckHint").textContent = "조회 중…";
     ntsStatus([n]).then(function (res) {
       var r = res[n], t = today();
-      if (!r || !r.status) {
-        formStatus = { status: "", checkedAt: t };
-        $("pCheckHint").textContent = "국세청에 등록되지 않은 사업자등록번호예요 (" + (r && r.text ? r.text : "조회 결과 없음") + ").";
-      } else {
-        formStatus = { status: r.status, checkedAt: t };
-        $("pCloseDate").value = r.closeDate || "";
-        $("pCheckHint").textContent = r.status === "ok" ? "계속사업자예요 — 휴·폐업일자는 공란이에요." :
-          (STATUS[r.status] + "자예요." + (r.closeDate ? " 일자: " + r.closeDate : " (국세청 조회에는 휴업 시작일이 없어요. 알면 직접 적어 주세요.)"));
-      }
+      if (!r) r = { status: "unreg", taxType: "", closeDate: "" };
+      formStatus = { status: r.status, taxType: r.taxType || "", checkedAt: t };
+      if (r.status === "ok") $("pCloseDate").value = "";
+      else if (r.closeDate) $("pCloseDate").value = r.closeDate;
+      $("pCheckHint").textContent = r.status === "ok" ? "계속사업자예요 — 휴·폐업일자는 공란이에요." :
+        r.status === "unreg" ? "국세청에 등록되어 있지 않은 번호예요. 번호를 다시 확인해 주세요." :
+        (STATUS[r.status] + "자예요." + (r.closeDate ? "" : " (국세청 조회에는 휴업 시작일이 없어요. 알면 직접 적어 주세요.)"));
       paintFormStatus();
       msg(editId || $("pName").value ? "조회 결과를 칸에 넣었어요. 저장을 눌러야 저장돼요." : "");
     }).catch(function (e) {
-      $("pCheckHint").textContent = "휴업·폐업이 아니면 비워 두세요.";
+      $("pCheckHint").textContent = "계속사업자면 비워 두세요. 조회하면 폐업일자가 자동으로 들어가요.";
       if (e && e.noKey) noKeyHelp();
       else msg((e && e.message) || "조회하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
     }).then(function () { $("btnCheck").disabled = idType !== "biz"; });
@@ -475,18 +500,20 @@
       var t = today(), changed = 0;
       list.forEach(function (p) {
         var r = p.idType === "biz" && res[p.idNo];
+        if (!r) r = p.idType === "biz" && p.idNo ? { status: "unreg", taxType: "", closeDate: "" } : null;
         if (!r) return;
-        if (p.status !== r.status || (r.closeDate && p.closeDate !== r.closeDate) || (r.status === "ok" && p.closeDate)) changed++;
-        p.status = r.status; p.checkedAt = t;
+        if (p.status !== r.status || (p.taxType || "") !== r.taxType || (r.closeDate && p.closeDate !== r.closeDate) || (r.status === "ok" && p.closeDate)) changed++;
+        p.status = r.status; p.taxType = r.taxType; p.checkedAt = t;
         if (r.status === "ok") p.closeDate = ""; else if (r.closeDate) p.closeDate = r.closeDate;
       });
       if (!save()) return;
       render();
       var rest = list.filter(function (p) { return p.status === "rest"; }).length, close = list.filter(function (p) { return p.status === "close"; }).length;
-      msg("조회했어요 · 휴업 " + rest + " · 폐업 " + close + (changed ? " (바뀐 거래처 " + changed + "곳)" : ""));
+      var unreg = list.filter(function (p) { return p.status === "unreg"; }).length;
+      msg("조회했어요 · 휴업 " + rest + " · 폐업 " + close + (unreg ? " · 미등록 번호 " + unreg : "") + (changed ? " (바뀐 거래처 " + changed + "곳)" : ""));
     }).catch(function (e) {
       if (e && e.noKey) noKeyHelp(); else msg((e && e.message) || "조회하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
-    }).then(function () { $("btnCheckAll").disabled = false; $("btnCheckAll").textContent = "🔎 전체 휴·폐업 조회"; });
+    }).then(function () { $("btnCheckAll").disabled = false; $("btnCheckAll").textContent = "🔎 전체 사업자등록상태조회"; });
   });
   function paintKey() {
     var k = settings().ntsServiceKey;
@@ -504,14 +531,14 @@
   document.querySelectorAll("#pIdType button").forEach(function (b) {
     b.addEventListener("click", function () {
       if (b.dataset.v === idType) return;
-      $("pIdNo").value = ""; formStatus = { status: "", checkedAt: "" }; paintFormStatus();
+      $("pIdNo").value = ""; formStatus = { status: "", taxType: "", checkedAt: "" }; paintFormStatus();
       if (b.dataset.v === "rrn") $("pCloseDate").value = "";
       setIdType(b.dataset.v);
     });
   });
   $("pIdNo").addEventListener("input", checkIdField);
   $("pIdNo").addEventListener("blur", function () { this.value = fmtId(idType, this.value); });
-  $("pCloseDate").addEventListener("change", function () { if (!this.value && formStatus.status !== "ok") { formStatus.status = ""; paintFormStatus(); } });
+  $("pCloseDate").addEventListener("change", function () { paintFormStatus(); });
   $("btnSave").addEventListener("click", saveForm);
   $("btnCancel").addEventListener("click", function () { resetForm(); msg(""); render(); });
   $("btnDelete").addEventListener("click", deletePartner);
@@ -525,7 +552,7 @@
   // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
   LedgerSync.excelTools({
     file: "거래처 관리",
-    notice: "거래처코드를 비우면 가장 뒷 번호로 자동으로 붙어요. 휴·폐업은 올린 뒤 '전체 휴·폐업 조회'로 확인할 수 있어요.",
+    notice: "거래처코드를 비우면 가장 뒷 번호로 자동으로 붙어요. 사업자등록상태(과세유형·휴업·폐업)는 올린 뒤 '전체 사업자등록상태조회'로 확인할 수 있어요.",
     sheets: [{
       name: "거래처", note: "한 줄 = 거래처 하나. 같은 등록번호는 두 번 등록할 수 없어요",
       cols: [
@@ -546,8 +573,8 @@
         ["", "김개인", "주민", "900101-1234567", "", "", "", "010-1234-5678", "", "", "", ""]]
     }],
     refs: function () {
-      return [{ name: "거래처목록", head: ["거래처코드", "거래처명", "등록번호", "상태", "휴·폐업일자"], widths: [11, 18, 16, 10, 12],
-        rows: list.map(function (p) { return [p.code, p.name, maskId(p.idType, p.idNo), STATUS[p.status] || "", p.closeDate || ""]; }) }];
+      return [{ name: "거래처목록", head: ["거래처코드", "거래처명", "등록번호", "상태", "과세유형", "휴·폐업일자"], widths: [11, 18, 16, 10, 22, 12],
+        rows: list.map(function (p) { return [p.code, p.name, maskId(p.idType, p.idNo), STATUS[p.status] || "", p.taxType || "", p.closeDate || ""]; }) }];
     },
     upload: function (book) {
       reload();
@@ -570,7 +597,7 @@
         if (errors.length > n0) return;
         seenId[t + n] = 1; if (code) seenCode[code] = 1;
         adds.push({ id: newId(), code: code, name: name, idType: t, idNo: n, ceo: X.str(r["대표자명"]), zip: zip, addr: X.str(r["주소"]), phone: X.str(r["연락처"]),
-          bank: X.str(r["금융기관명"]), account: X.str(r["계좌번호"]), holder: X.str(r["예금주명"]), status: "", closeDate: cd || "", checkedAt: "" });
+          bank: X.str(r["금융기관명"]), account: X.str(r["계좌번호"]), holder: X.str(r["예금주명"]), status: "", taxType: "", closeDate: cd || "", checkedAt: "" });
       });
       return {
         errors: errors, count: adds.length, summary: "거래처 " + adds.length + "곳",
