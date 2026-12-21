@@ -949,6 +949,85 @@
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
   LedgerSync.onChange(function () { reload(); render(); });
 
+  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
+  // 신고서의 ✏️ 직접 입력 칸만 올려요 (easyLedger.vatInputs). 나머지 칸은 매입매출장·일반분개장에서 자동 취합돼요.
+  // 칸마다 금액(a)·세액(t) 중 입력 가능한 것 (화면의 inA·inT와 같아요)
+  var XL_CELLS = { 2: "at", 5: "a", 6: "a", 7: "at", 8: "t", 11: "t", 12: "at", 13: "at", 14: "at", 17: "at", 19: "t", 20: "at",
+    22: "t", 23: "t", 24: "t", 25: "t", 26: "t", 27: "t", 28: "t", 29: "t" };
+  var XL_CELL_NAME = { 2: "매입자발행 세금계산서(매출)", 5: "영세율 세금계산서 발급분", 6: "영세율 기타", 7: "예정신고 누락분(매출)", 8: "대손세액 가감",
+    11: "수출기업 수입분 납부유예", 12: "고정자산매입", 13: "예정신고 누락분(매입)", 14: "매입자발행 세금계산서(매입)", 17: "공제받지 못할 매입세액",
+    19: "그 밖의 경감·공제세액", 20: "신용카드매출전표등 발행공제 등", 22: "소규모 개인사업자 감면세액", 23: "예정신고 미환급세액", 24: "예정고지세액",
+    25: "수시부과세액", 26: "사업양수자 대리납부세액", 27: "매입자 납부특례 납부세액", 28: "신용카드업자 대리납부세액", 29: "가산세액 계" };
+  var TERM_OF = {}; TERMS.forEach(function (t) { if (t.id !== "y") TERM_OF[t.name.replace(/\s/g, "")] = t.id; });
+  LedgerSync.excelTools({
+    file: "부가가치세 신고",
+    replace: true,
+    notice: "신고서(제21호)의 ✏️ 직접 입력 칸만 올려요. 나머지 칸은 매입매출장·일반분개장에서 자동 취합돼요. 이미 적힌 칸은 엑셀 값으로 바뀌어요.",
+    sheets: [{
+      name: "직접 입력 칸", note: "한 줄 = 신고서 칸 하나. 칸번호는 일반과세자 부가가치세 신고서(제21호, 2026. 3. 20. 개정)의 번호",
+      cols: [
+        { h: "연도", req: true, note: "신고 연도 (숫자 4자리)", ex: 2026, w: 8 },
+        { h: "신고기간", req: true, note: "1기 예정 / 1기 확정 / 2기 예정 / 2기 확정", ex: "2기 확정", w: 10 },
+        { h: "칸번호", req: true, note: "직접 입력 칸 번호: " + Object.keys(XL_CELLS).map(function (k) { return "(" + k + ")" + XL_CELL_NAME[k] + (XL_CELLS[k] === "a" ? "[금액만]" : XL_CELLS[k] === "t" ? "[세액만]" : ""); }).join(", "), ex: 24, w: 8 },
+        { h: "금액", note: "금액란 (세액만 있는 칸은 비워요). 마이너스는 -100000처럼", ex: "", w: 14 },
+        { h: "세액", note: "세액란 (금액만 있는 칸은 비워요)", ex: 1500000, w: 14 }
+      ],
+      examples: [[2026, "2기 확정", 24, "", 1500000], [2026, "2기 확정", 12, 30000000, 3000000], [2026, "2기 확정", 8, "", -100000], [2026, "2기 확정", 19, "", 10000]]
+    }, {
+      name: "환급 계좌", note: "② 국세환급금 계좌신고 (한 줄만, 모든 신고 기간에 같이 쓰여요)",
+      cols: [
+        { h: "거래은행", req: true, note: "은행·지점", ex: "국민은행 OO지점", w: 18 },
+        { h: "계좌번호", req: true, text: true, note: "계좌번호", ex: "123-456-789012", w: 18 }
+      ]
+    }],
+    refs: function () {
+      return [{ name: "직접입력 칸번호", head: ["칸번호", "항목", "금액", "세액"], widths: [8, 34, 8, 8],
+        rows: Object.keys(XL_CELLS).map(function (k) { return [+k, XL_CELL_NAME[k], XL_CELLS[k].indexOf("a") >= 0 ? "○" : "", XL_CELLS[k].indexOf("t") >= 0 ? "○" : ""]; }) }];
+    },
+    upload: function (book) {
+      var X = LedgerSync.xl, errors = [], sets = [], refund = null, seen = {};
+      (book.rows("직접 입력 칸") || []).forEach(function (r) {
+        var at = "[직접 입력 칸] " + r._row + "행: ", n = errors.length;
+        var y = X.num(r["연도"]), term = TERM_OF[X.str(r["신고기간"]).replace(/\s/g, "")], no = X.num(r["칸번호"]);
+        if (!y || isNaN(y) || y < 2000 || y > 2100) errors.push(at + "연도를 숫자 4자리로 적어 주세요");
+        if (!term) errors.push(at + "신고기간은 1기 예정·1기 확정·2기 예정·2기 확정 중 하나로 적어 주세요");
+        var kind = XL_CELLS[no];
+        if (!kind) { errors.push(at + "칸번호 " + X.str(r["칸번호"]) + "는 직접 입력 칸이 아니에요 (참고-직접입력 칸번호 시트)"); return; }
+        var a = X.num(r["금액"]), t = X.num(r["세액"]);
+        if ((a != null && isNaN(a)) || (t != null && isNaN(t))) errors.push(at + "금액·세액은 숫자로 적어 주세요");
+        if (a != null && kind.indexOf("a") < 0) errors.push(at + "(" + no + ")은 세액만 적는 칸이에요");
+        if (t != null && kind.indexOf("t") < 0) errors.push(at + "(" + no + ")은 금액만 적는 칸이에요");
+        if (a == null && t == null) errors.push(at + "금액 또는 세액을 적어 주세요");
+        var key = y + "-" + term + "-" + no;
+        if (seen[key]) errors.push(at + y + "년 " + X.str(r["신고기간"]) + " (" + no + ")가 파일 안에 두 번 있어요");
+        seen[key] = 1;
+        if (errors.length === n) sets.push({ key: y + "-" + term, k: "l" + no, a: a == null ? null : Math.round(a), t: t == null ? null : Math.round(t) });
+      });
+      var rr = book.rows("환급 계좌") || [];
+      if (rr.length > 1) errors.push("[환급 계좌] 한 줄만 적어 주세요");
+      else if (rr.length === 1) {
+        refund = { bank: X.str(rr[0]["거래은행"]), account: X.str(rr[0]["계좌번호"]) };
+        if (!refund.bank || !refund.account) errors.push("[환급 계좌] " + rr[0]._row + "행: 거래은행과 계좌번호를 모두 적어 주세요");
+      }
+      return {
+        errors: errors, count: sets.length + (refund ? 1 : 0),
+        summary: [sets.length ? "직접 입력 칸 " + sets.length + "곳" : "", refund ? "환급 계좌" : ""].filter(Boolean).join(", "),
+        apply: function () {
+          reload(); // 원본을 다시 읽고 고치기
+          sets.forEach(function (x) {
+            var box = (vatInputs[x.key] || (vatInputs[x.key] = {}))[x.k] || (vatInputs[x.key][x.k] = {});
+            if (x.a != null) box.a = x.a;
+            if (x.t != null) box.t = x.t;
+          });
+          if (refund) vatInputs._refund = refund;
+          localStorage.setItem(LedgerSync.KEYS.vatInputs, JSON.stringify(vatInputs));
+          render();
+          return [sets.length ? "신고서 직접 입력 칸 " + sets.length + "곳을 채웠어요 (해당 신고 기간을 고르면 보여요)" : "", refund ? "환급 계좌를 저장했어요" : ""].filter(Boolean).join(" · ") + ".";
+        }
+      };
+    }
+  });
+
   fillFormMore();
   reload();
   render();

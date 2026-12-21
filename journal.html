@@ -1359,6 +1359,115 @@ tr.lsub td{font-weight:700;background:#fafbfc}
   }
 
   // ---------- 저장소 연결 ----------
+
+  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
+  // 전표는 easyLedger.journal.entries, 계정과목은 easyLedger.journal.accounts에 추가돼요 (전표번호 자동).
+  // 매입매출장 거래의 자동 전표는 매입매출장에서 올려요.
+  LedgerSync.excelTools({
+    file: '일반분개장',
+    notice: '전표번호(연도-순번)는 자동으로 붙어요. 재고 구입·판매는 매입매출장 양식으로 올려요.',
+    guide: ['※ 전표 1건 = 여러 줄(차변·대변)이에요. 한 줄 = 엑셀 한 행으로 적고, 같은 전표의 행에는 \'전표묶음\'을 똑같이 적어요.',
+      '※ 일자·적요는 묶음의 첫 행에만 적어도 돼요. 전표마다 차변 합계와 대변 합계가 같아야 해요.',
+      '※ 계정코드는 \'참고-계정과목\' 시트에서 찾아요. 같은 파일의 \'계정과목\' 시트에서 새로 추가하는 계정도 바로 쓸 수 있어요.'],
+    sheets: [{
+      name: '전표', note: '한 줄 = 분개 한 줄. 같은 전표는 전표묶음을 같게',
+      cols: [
+        { h: '전표묶음', req: true, text: true, note: '같은 전표끼리 같은 번호 (1, 2, 3… 저장되지는 않아요)', ex: '1', w: 9 },
+        { h: '일자', req: true, text: true, note: '거래일자', ex: '2026-12-25', w: 12 },
+        { h: '적요', req: true, note: '거래 내용', ex: '12월 임차료 이체', w: 24 },
+        { h: '계정코드', req: true, text: true, note: '숫자 3자리 (참고-계정과목 시트)', ex: '819', w: 9 },
+        { h: '거래처', note: '외상매출금·외상매입금·미수금·미지급금 등 거래처 관리 계정은 꼭 적어요', ex: '○○빌딩', w: 14 },
+        { h: '차변', note: '차변 금액 (대변과 둘 중 하나만)', ex: 1000000, w: 12 },
+        { h: '대변', note: '대변 금액 (차변과 둘 중 하나만)', ex: '', w: 12 }
+      ],
+      examples: [
+        ['1', '2026-12-25', '12월 임차료 이체 (세금계산서)', '819', '', 1000000, ''],
+        ['1', '', '', '135', '', 100000, ''],
+        ['1', '', '', '103', '', '', 1100000],
+        ['2', '2026-12-26', '카드로 소모품 구입', '830', '', 50000, ''],
+        ['2', '', '', '253', '○○카드', '', 50000]
+      ]
+    }, {
+      name: '계정과목', note: '새 계정과목 추가 (기본 계정은 이미 있어요)',
+      cols: [
+        { h: '계정코드', req: true, text: true, note: '숫자 3자리, 101~999, 이미 있는 코드는 안 돼요', ex: '813', w: 9 },
+        { h: '계정명', req: true, note: '계정 이름 (이미 있는 이름은 안 돼요)', ex: '접대비', w: 16 },
+        { h: '구분', req: true, note: TYPES.join(' / '), ex: '비용', w: 8 },
+        { h: '소분류', note: '예: ' + Object.keys(GROUPS).map(function(t){ return GROUPS[t].map(function(g){ return g[0]; }).join(', '); }).join(' / ') + ' (비우면 구분의 첫 소분류)', ex: '판매비와관리비', w: 22 },
+        { h: '거래처관리', note: 'Y면 전표에 거래처를 꼭 적어야 해요 (채권·채무 계정). 비우면 N', ex: 'N', w: 9 }
+      ],
+      examples: [['813', '접대비', '비용', '판매비와관리비', 'N'], ['293', '장기차입금', '부채', '비유동부채', 'Y']]
+    }],
+    refs: function(){
+      return [{ name: '계정과목', head: ['계정코드', '계정명', '구분', '소분류', '거래처관리'], widths: [10, 18, 8, 24, 10],
+        rows: ACCTS.map(function(a){ return [a.code, a.name, a.type, a.group, a.mgmt ? 'Y' : '']; }) }];
+    },
+    upload: function(book){
+      var X = LedgerSync.xl, errors = [], accts = [], newBy = {}, names = {};
+      if (!col || !accCol) return { errors: ['저장소에 연결되지 않아 올릴 수 없어요. 페이지를 새로고침해 주세요.'], count: 0 };
+      ACCTS.forEach(function(a){ names[a.name] = 1; });
+      (book.rows('계정과목') || []).forEach(function(r){
+        var at = '[계정과목] ' + r._row + '행: ', n = errors.length;
+        var code = X.str(r['계정코드']), name = X.str(r['계정명']), type = X.str(r['구분']), group = X.str(r['소분류']), mg = X.str(r['거래처관리']).toUpperCase();
+        if (!/^\d{3}$/.test(code) || +code < 101) errors.push(at + '계정코드는 101~999 숫자 3자리로 적어 주세요');
+        else if (BY[code] || newBy[code]) errors.push(at + '계정코드 ' + code + '는 이미 있어요');
+        if (!name) errors.push(at + '계정명을 적어 주세요'); else if (names[name]) errors.push(at + '「' + name + '」 계정이 이미 있어요');
+        if (TYPES.indexOf(type) < 0) errors.push(at + '구분은 ' + TYPES.join('·') + ' 중 하나로 적어 주세요');
+        else if (group && !GROUPS[type].some(function(g){ return g[0] === group; })) errors.push(at + type + '의 소분류는 ' + GROUPS[type].map(function(g){ return g[0]; }).join(' / ') + ' 중 하나예요');
+        if (mg && mg !== 'Y' && mg !== 'N') errors.push(at + '거래처관리는 Y 또는 N으로 적어 주세요');
+        if (errors.length === n){
+          var a = { code: code, name: name, type: type, group: group || GROUPS[type][0][0], mgmt: mg === 'Y', createdAt: new Date().toISOString() };
+          accts.push(a); newBy[code] = a; names[name] = 1;
+        }
+      });
+      var groups = [], byKey = {};
+      (book.rows('전표') || []).forEach(function(r){
+        var key = X.str(r['전표묶음']);
+        if (!key){ errors.push('[전표] ' + r._row + '행: 전표묶음을 적어 주세요'); return; }
+        if (!byKey[key]){ byKey[key] = { key: key, rows: [] }; groups.push(byKey[key]); }
+        byKey[key].rows.push(r);
+      });
+      var docs = [];
+      groups.forEach(function(g){
+        var f = g.rows[0], at = '[전표] 묶음 ' + g.key + ' (' + f._row + '행): ', n = errors.length;
+        function first(h){ for (var i = 0; i < g.rows.length; i++) if (X.str(g.rows[i][h]) !== '') return g.rows[i][h]; return ''; }
+        var date = X.date(first('일자')), memo = X.str(first('적요'));
+        if (!date) errors.push(at + (date === '' ? '일자를 적어 주세요' : '일자를 날짜로 읽을 수 없어요'));
+        if (!memo) errors.push(at + '적요를 적어 주세요');
+        var ls = [], dr = 0, cr = 0;
+        g.rows.forEach(function(r){
+          var la = '[전표] ' + r._row + '행: ', code = X.str(r['계정코드']), a = BY[code] || newBy[code], partner = X.str(r['거래처']);
+          var d = X.num(r['차변']), c = X.num(r['대변']);
+          if (!a) { errors.push(la + (code ? '계정코드 ' + code + '가 없어요' : '계정코드를 적어 주세요')); return; }
+          if ((d != null && (isNaN(d) || d < 0)) || (c != null && (isNaN(c) || c < 0))) { errors.push(la + '차변·대변은 0 이상 숫자로 적어 주세요'); return; }
+          d = Math.round(d || 0); c = Math.round(c || 0);
+          if (!d && !c) { errors.push(la + '차변 또는 대변 금액을 적어 주세요'); return; }
+          if (d && c) { errors.push(la + '차변과 대변 중 하나만 적어 주세요'); return; }
+          if (a.mgmt && !partner) { errors.push(la + a.name + '(' + a.code + ')은(는) 거래처를 꼭 적어야 해요'); return; }
+          dr += d; cr += c;
+          ls.push({ acct: a.code, partner: partner, dr: d, cr: c, files: [] });
+        });
+        if (errors.length === n){
+          if (ls.length < 2) errors.push(at + '전표는 최소 두 줄이 필요해요');
+          else if (dr !== cr) errors.push(at + '차변 합계 ' + fmt0(dr) + '원과 대변 합계 ' + fmt0(cr) + '원이 달라요');
+          else docs.push({ date: date, memo: memo, lines: ls, total: dr });
+        }
+      });
+      return {
+        errors: errors, count: accts.length + docs.length,
+        summary: [accts.length ? '계정과목 ' + accts.length + '개' : '', docs.length ? '전표 ' + docs.length + '건' : ''].filter(Boolean).join(', '),
+        apply: function(){
+          accts.forEach(function(a){ accCol.doc(a.code).set(a); });   // 계정 먼저 (전표에서 쓰도록)
+          var nos = [];
+          docs.sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function(d){
+            d.no = nextNo(d.date); d.createdAt = new Date().toISOString(); nos.push(d.no);
+            col.doc().set(d);
+          });
+          return [accts.length ? '계정과목 ' + accts.length + '개를 추가했어요' : '', docs.length ? '전표 ' + docs.length + '건을 추가했어요 (전표번호 ' + nos[0] + (nos.length > 1 ? ' ~ ' + nos[nos.length - 1] : '') + ')' : ''].filter(Boolean).join(' · ') + '.';
+        }
+      };
+    }
+  });
   function setStore(text, cls){ var s=$('store'); s.textContent=text; s.className='store '+(cls||''); }
   resetLines(); renderLines(); renderViews();
   if (!window.claude || !claude.use){ setStore('저장 불가', 'off'); showNotice('이 화면에서는 저장소를 쓸 수 없어 전표가 저장되지 않습니다.', 'err'); return; }

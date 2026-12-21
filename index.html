@@ -1304,6 +1304,138 @@
 
   // ---------- 시작 ----------
   $("fDate").value = todayStr();
+  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
+  // 업로드한 거래는 이 화면에서 입력한 것과 똑같이 easyLedger.v1에 추가돼요 (채번코드 자동).
+  function revMap(o) { var r = {}; Object.keys(o).forEach(function (k) { r[o[k]] = k; }); return r; }
+  var XL_EV = { "세금계산서": "tax", "카드영수증": "card", "카드": "card", "현금영수증": "cash", "계산서": "invoice", "계산서(면세)": "invoice", "없음": "none", "증빙없음": "none" };
+  var XL_PAY = { "계좌이체": "transfer", "이체": "transfer", "카드": "card", "현금": "cash", "외상": "credit" };
+  LedgerSync.excelTools({
+    file: "매입매출장",
+    notice: "채번코드(매출-연-월-순번)는 업로드할 때 자동으로 붙어요.",
+    sheets: [{
+      name: "거래", note: "재고 거래(매출: 상품·제품·반제품 / 매입: 상품·원재료·부재료) 한 줄 = 한 건",
+      cols: [
+        { h: "구분", req: true, note: "매출 또는 매입", ex: "매입", w: 8 },
+        { h: "거래일", req: true, text: true, note: "입고일·출고일 (재고수불·채번 기준)", ex: "2026-12-01", w: 12 },
+        { h: "거래처", note: "거래처 이름", ex: "○○상사", w: 16 },
+        { h: "분류", note: "매출: 상품매출·제품매출·반제품매출 / 매입: 상품·원재료·부재료. 품목코드를 적으면 비워도 돼요 (품목구분으로 자동)", ex: "원재료", w: 12 },
+        { h: "품목코드", text: true, note: "재고수불리스트 → 🏷️ 품목 등록에 있는 코드. 적으면 품목명·분류가 자동으로 정해져요", ex: "RM-001", w: 12 },
+        { h: "품목명", note: "품목코드가 없을 때 직접 적는 품목명 (재고수불용)", ex: "딸기", w: 16 },
+        { h: "수량", note: "숫자 (재고수불용)", ex: 300, w: 9 },
+        { h: "단위", note: "예: 개, kg, 박스", ex: "kg", w: 8 },
+        { h: "공급가액", req: true, note: "부가세를 뺀 금액 (원)", ex: 1500000, w: 13 },
+        { h: "부가세액", note: "비우면 공급가액의 10% 자동 (원 미만 버림, 계산서·면세사업자는 0)", ex: 150000, w: 12 },
+        { h: "증빙", req: true, note: "세금계산서 / 계산서 / 카드영수증 / 현금영수증 / 없음", ex: "세금계산서", w: 12 },
+        { h: "세금계산서 발행", note: "증빙이 세금계산서·계산서일 때: 발행 / 미발행 (비우면 발행). 미발행은 재고수불에만 잡히고 매출·매입에서는 빠져요", ex: "발행", w: 10 },
+        { h: "작성일자", text: true, note: "세금계산서(계산서) 작성일자 — 발행일 때. 비우면 거래일 (매출·매입·부가세 기준일)", ex: "2026-12-01", w: 12 },
+        { h: "결제", note: "계좌이체 / 카드 / 현금 / 외상 (비우면 계좌이체)", ex: "외상", w: 10 },
+        { h: "메모", note: "자유롭게", ex: "12월 1차 입고", w: 20 }
+      ],
+      examples: [
+        ["매입", "2026-12-01", "○○농산", "", "RM-001", "", 300, "kg", 1500000, "", "세금계산서", "발행", "2026-12-01", "외상", "12월 1차 입고"],
+        ["매입", "2026-12-03", "△△포장", "부재료", "", "포장박스", 1000, "개", 200000, 20000, "카드영수증", "", "", "카드", ""],
+        ["매출", "2026-12-10", "□□마트", "제품매출", "", "딸기잼 500g", 500, "개", 3000000, "", "세금계산서", "미발행", "", "외상", "세금계산서는 월말 발행"]
+      ]
+    }, {
+      name: "사업자 정보", note: "적으면 지금 사업자 정보를 이 내용으로 바꿔요 (한 줄만). 바꿀 필요 없으면 비워 두세요",
+      cols: [
+        { h: "상호", req: true, ex: "행복상사", note: "상호(법인명)", w: 16 },
+        { h: "사업자 구분", ex: "법인사업자", note: "법인사업자 / 개인사업자 (비우면 지금 값)", w: 12 },
+        { h: "과세 유형", ex: "일반과세", note: "일반과세 / 간이과세 / 면세 (비우면 지금 값)", w: 10 },
+        { h: "사업자등록번호", text: true, ex: "123-45-67890", w: 14 },
+        { h: "대표자", ex: "홍길동", w: 10 },
+        { h: "사업장 주소", ex: "서울시 ○○구 ○○로 1", w: 24 },
+        { h: "전화번호", text: true, ex: "02-123-4567", w: 13 },
+        { h: "업종코드", text: true, ex: "513211", w: 10 },
+        { h: "업태", ex: "도매", w: 10 },
+        { h: "종목", ex: "농산물", w: 10 }
+      ]
+    }],
+    refs: function () {
+      return [{ name: "품목목록", head: ["품목코드", "품목구분", "품목명"], widths: [14, 10, 24],
+        rows: LedgerSync.itemList().map(function (x) { return [x.code, x.group, x.name]; }) }];
+    },
+    upload: function (book) {
+      var X = LedgerSync.xl, errors = [], adds = [], biz = null;
+      var rows = book.rows("거래") || [];
+      rows.forEach(function (r) {
+        var at = "[거래] " + r._row + "행: ", errN = errors.length;
+        function bad(m) { errors.push(at + m); }
+        var type = { "매출": "sale", "매입": "buy" }[X.str(r["구분"])];
+        if (!type) bad("구분은 '매출' 또는 '매입'으로 적어 주세요");
+        var date = X.date(r["거래일"]);
+        if (!date) bad(date === "" ? "거래일을 적어 주세요" : "거래일 '" + X.str(r["거래일"]) + "'을(를) 날짜로 읽을 수 없어요");
+        var ev = XL_EV[X.str(r["증빙"]).replace(/\s/g, "")];
+        if (!ev) bad("증빙은 세금계산서·계산서·카드영수증·현금영수증·없음 중 하나로 적어 주세요");
+        var supply = X.num(r["공급가액"]);
+        if (supply == null || isNaN(supply) || supply <= 0) bad("공급가액을 0보다 큰 숫자로 적어 주세요");
+        var vat = X.num(r["부가세액"]);
+        if (vat != null && (isNaN(vat) || vat < 0)) bad("부가세액은 숫자로 적어 주세요 (비우면 10% 자동)");
+        var pay = X.str(r["결제"]) ? XL_PAY[X.str(r["결제"])] : "transfer";
+        if (!pay) bad("결제는 계좌이체·카드·현금·외상 중 하나로 적어 주세요");
+        var qty = X.num(r["수량"]);
+        if (qty != null && (isNaN(qty) || qty < 0)) bad("수량은 숫자로 적어 주세요");
+        var code = X.str(r["품목코드"]), cat = X.str(r["분류"]), it = null;
+        if (code && type) {
+          it = LedgerSync.findItem(code);
+          if (!it) bad("품목코드 " + code + "는 등록되지 않았어요 (재고수불리스트 → 품목 등록)");
+          else if (!GROUP_CAT[type][it.group]) bad(code + "(" + it.group + ")는 " + (type === "sale" ? "매출" : "매입") + " 품목이 아니에요");
+          else cat = GROUP_CAT[type][it.group];
+        }
+        if (type && !it && CATEGORIES[type].indexOf(cat) < 0) bad("분류는 " + CATEGORIES[type].join("·") + " 중 하나로 적어 주세요 (또는 품목코드)");
+        var taxInv = null, invDate = null;
+        if (ev && hasInvoice(ev)) {
+          var ti = X.str(r["세금계산서 발행"]);
+          taxInv = ti === "" || ti === "발행" ? "issued" : ti === "미발행" ? "pending" : null;
+          if (!taxInv) bad("세금계산서 발행은 '발행' 또는 '미발행'으로 적어 주세요");
+          if (taxInv === "issued") {
+            invDate = X.date(r["작성일자"]);
+            if (invDate === null) bad("작성일자를 날짜로 읽을 수 없어요");
+            if (!invDate) invDate = date;
+          }
+        }
+        if (errors.length > errN) return;
+        var e = {
+          id: newId(), type: type, date: date, partner: X.str(r["거래처"]), category: cat,
+          item: it ? it.name : X.str(r["품목명"]), qty: qty || 0, unit: X.str(r["단위"]),
+          supply: Math.round(supply), vat: vat == null ? autoVat(Math.round(supply), ev) : Math.round(vat),
+          evidence: ev, pay: pay, memo: X.str(r["메모"]), settled: false
+        };
+        e.total = e.supply + e.vat;
+        if (it) e.itemCode = it.code;
+        if (taxInv) { e.taxInv = taxInv; if (taxInv === "issued") e.invDate = invDate; }
+        adds.push(e);
+      });
+      var brows = book.rows("사업자 정보") || [];
+      if (brows.length > 1) errors.push("[사업자 정보] 한 줄만 적어 주세요");
+      else if (brows.length === 1) {
+        var b = brows[0], X2 = LedgerSync.xl, cur = state.business || { kind: "indiv", tax: "general" };
+        var kind = X2.str(b["사업자 구분"]) ? revMap(KIND)[X2.str(b["사업자 구분"])] : cur.kind;
+        var tax = X2.str(b["과세 유형"]) ? revMap(TAX)[X2.str(b["과세 유형"])] : cur.tax;
+        if (!X2.str(b["상호"])) errors.push("[사업자 정보] " + b._row + "행: 상호를 적어 주세요");
+        if (!kind) errors.push("[사업자 정보] " + b._row + "행: 사업자 구분은 법인사업자 또는 개인사업자로 적어 주세요");
+        if (!tax) errors.push("[사업자 정보] " + b._row + "행: 과세 유형은 일반과세·간이과세·면세 중 하나로 적어 주세요");
+        biz = { name: X2.str(b["상호"]), kind: kind, tax: tax, regNo: X2.str(b["사업자등록번호"]), ceo: X2.str(b["대표자"]), addr: X2.str(b["사업장 주소"]),
+          phone: X2.str(b["전화번호"]), bizCode: X2.str(b["업종코드"]), bizType: X2.str(b["업태"]), bizItem: X2.str(b["종목"]) };
+      }
+      var nS = adds.filter(function (e) { return e.type === "sale"; }).length;
+      return {
+        errors: errors, count: adds.length + (biz ? 1 : 0),
+        summary: [adds.length ? "거래 " + adds.length + "건 (매출 " + nS + " · 매입 " + (adds.length - nS) + ")" : "", biz ? "사업자 정보 바꿈" : ""].filter(Boolean).join(", "),
+        apply: function () {
+          state = load(); // 그 사이 다른 탭에서 바뀌었을 수 있으니 원본을 다시 읽고 추가
+          if (biz) state.business = biz;
+          adds.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (e) {
+            e.code = nextCode(state, e.type, e.date);
+            state.entries.push(e);
+          });
+          save(); resolveItems(state); render();
+          return (adds.length ? "거래 " + adds.length + "건을 추가했어요 (채번코드 자동)" : "") + (biz ? (adds.length ? " · " : "") + "사업자 정보를 바꿨어요" : "") + ".";
+        }
+      };
+    }
+  });
+
   setFormType("sale");
   render();
   if (!state.business) openBiz();

@@ -723,6 +723,84 @@
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
   LedgerSync.onChange(function () { reload(); render(); });
 
+  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
+  // 품목은 easyLedger.items, 대체입출고는 easyLedger.altMoves에 추가돼요. 수불 리스트는 계산 결과라 올리지 않아요.
+  var GROUPS_ALL = ["원재료", "부재료", "상품", "제품", "반제품"];
+  LedgerSync.excelTools({
+    file: "재고수불리스트",
+    notice: "수불 리스트는 매입매출장·작업지시서·대체입출고에서 계산되므로 품목과 대체입출고만 올려요. 대체입출고 채번코드(대체-연-월-순번)는 자동으로 붙어요.",
+    sheets: [{
+      name: "품목", note: "🏷️ 품목 등록 — 한 줄 = 품목코드 하나 (같은 파일의 대체입출고에서 바로 쓸 수 있어요)",
+      cols: [
+        { h: "품목코드", req: true, text: true, note: "새 품목코드 (이미 등록된 코드는 안 돼요). 한 번 등록하면 바꿀 수 없어요", ex: "RM-001", w: 14 },
+        { h: "품목구분", req: true, note: GROUPS_ALL.join(" / "), ex: "원재료", w: 10 },
+        { h: "품목명", req: true, note: "품목 이름", ex: "딸기", w: 24 }
+      ],
+      examples: [["RM-001", "원재료", "딸기"], ["SM-001", "부재료", "설탕"], ["FG-001", "제품", "딸기잼 500g"], ["SF-001", "반제품", "딸기 시럽"], ["GD-001", "상품", "선물세트 박스"]]
+    }, {
+      name: "대체입출고", note: "🔁 대체입출고 — 한 줄 = 한 건",
+      cols: [
+        { h: "일자", req: true, text: true, note: "대체입고·대체출고 날짜 (채번 기준)", ex: "2026-12-05", w: 12 },
+        { h: "입/출고", req: true, note: "대체입고 / 대체출고", ex: "대체출고", w: 10 },
+        { h: "대체유형", req: true, note: "대체입고: " + ALT_TYPES["in"].join("·") + " / 대체출고: " + ALT_TYPES.out.join("·"), ex: "샘플출고", w: 12 },
+        { h: "품목코드", req: true, text: true, note: "🏷️ 품목 등록에 있는 코드 (같은 파일 '품목' 시트에서 새로 등록하는 코드도 돼요). 품목구분·품목명은 자동", ex: "FG-001", w: 12 },
+        { h: "수량", req: true, note: "0보다 큰 숫자", ex: 5, w: 9 },
+        { h: "비고", note: "자유롭게", ex: "거래처 견본", w: 24 }
+      ],
+      examples: [["2026-12-05", "대체출고", "샘플출고", "FG-001", 5, "거래처 견본"], ["2026-12-31", "대체입고", "재고조정", "RM-001", 2, "실사 차이"]]
+    }],
+    refs: function () {
+      return [{ name: "품목목록", head: ["품목코드", "품목구분", "품목명"], widths: [14, 10, 24],
+        rows: items.slice().sort(function (a, b) { return a.code < b.code ? -1 : 1; }).map(function (x) { return [x.code, x.group, x.name]; }) }];
+    },
+    upload: function (book) {
+      reload();
+      var X = LedgerSync.xl, errors = [], newItems = [], newMoves = [], seen = {};
+      (book.rows("품목") || []).forEach(function (r) {
+        var at = "[품목] " + r._row + "행: ", code = X.str(r["품목코드"]), group = X.str(r["품목구분"]), name = X.str(r["품목명"]), n = errors.length;
+        if (!code) errors.push(at + "품목코드를 적어 주세요");
+        else if (itemByCode(code)) errors.push(at + code + "는 이미 등록된 품목코드예요");
+        else if (seen[code]) errors.push(at + code + "가 파일 안에 두 번 있어요");
+        if (GROUPS_ALL.indexOf(group) < 0) errors.push(at + "품목구분은 " + GROUPS_ALL.join("·") + " 중 하나로 적어 주세요");
+        if (!name) errors.push(at + "품목명을 적어 주세요");
+        if (code) seen[code] = true;
+        if (errors.length === n) newItems.push({ id: newId(), code: code, group: group, name: name });
+      });
+      (book.rows("대체입출고") || []).forEach(function (r) {
+        var at = "[대체입출고] " + r._row + "행: ", n = errors.length;
+        var date = X.date(r["일자"]);
+        if (!date) errors.push(at + (date === "" ? "일자를 적어 주세요" : "일자를 날짜로 읽을 수 없어요"));
+        var dir = { "대체입고": "in", "입고": "in", "대체출고": "out", "출고": "out" }[X.str(r["입/출고"])];
+        if (!dir) errors.push(at + "입/출고는 '대체입고' 또는 '대체출고'로 적어 주세요");
+        var type = X.str(r["대체유형"]);
+        if (dir && ALT_TYPES[dir].indexOf(type) < 0) errors.push(at + "대체유형은 " + ALT_TYPES[dir].join("·") + " 중 하나로 적어 주세요");
+        var code = X.str(r["품목코드"]);
+        if (!code) errors.push(at + "품목코드를 적어 주세요");
+        else if (!itemByCode(code) && !seen[code]) errors.push(at + "품목코드 " + code + "는 등록되지 않았어요");
+        var qty = X.num(r["수량"]);
+        if (qty == null || isNaN(qty) || qty <= 0) errors.push(at + "수량을 0보다 큰 숫자로 적어 주세요");
+        if (errors.length === n) newMoves.push({ id: newId(), date: date, dir: dir, altType: type, itemCode: code, qty: qty, note: X.str(r["비고"]) });
+      });
+      return {
+        errors: errors, count: newItems.length + newMoves.length,
+        summary: [newItems.length ? "품목 " + newItems.length + "개" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건" : ""].filter(Boolean).join(", "),
+        apply: function () {
+          reload(); // 그 사이 다른 탭에서 바뀌었을 수 있으니 원본을 다시 읽고 추가
+          if (newItems.length) {
+            newItems.forEach(function (x) { if (!itemByCode(x.code)) items.push(x); });
+            if (!saveItems()) throw new Error("저장 공간이 부족해요");
+          }
+          if (newMoves.length) {
+            newMoves.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (m) { m.code = altNextCode(m.date); alt.moves.push(m); });
+            if (!saveAlt()) throw new Error("저장 공간이 부족해요");
+          }
+          render();
+          return [newItems.length ? "품목 " + newItems.length + "개를 등록했어요" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건을 추가했어요 (채번코드 자동)" : ""].filter(Boolean).join(" · ") + ".";
+        }
+      };
+    }
+  });
+
   reload();
   resetAltForm();
   resetItemForm();
