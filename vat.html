@@ -27,6 +27,11 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
   .seg button { border: 0; border-radius: 0; }
   .seg button.on { background: var(--text); color: #fff; }
+  /* 신고 기간 버튼도 메뉴와 같은 13px·같은 박스 크기 (사용자 요청) */
+  .period button { font-size: 13px; line-height: 1.4; padding: 6px 10px; border-radius: 6px; }
+  .period .seg { border-radius: 6px; }
+  .period .seg button { border-radius: 0; }
+  .period .label { font-size: 17px; min-width: 70px; }
   .range { color: var(--muted); font-size: 15px; margin-bottom: 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .range label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
   .range label[hidden] { display: none; }

@@ -129,6 +129,12 @@
       "#ledgerNav a:hover{color:#fff;background:rgba(255,255,255,.06)}" +
       "#ledgerNav a.on{color:#fff;font-weight:700;border-bottom-color:#5b9cff}" +
       "#ledgerNav .no{font-size:11px;opacity:.7}" +
+      // 화면 안 메뉴(화면 전환·하위 메뉴·탭)도 공통 메뉴와 같은 글씨 크기(13px)·같은 박스 크기로 통일 (사용자 요청)
+      "body .viewnav,body .subtabs,body .tabs{gap:4px}" +
+      "body .viewnav button,body .subtabs button,body .tabs button{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;font-size:13px;line-height:1.4;font-weight:400;padding:6px 10px;border-radius:6px;white-space:nowrap}" +
+      "body .viewnav button.on,body .viewnav button[aria-pressed=true],body .subtabs button.on,body .tabs button.on{font-weight:700}" +
+      "body .tabs button small{font-size:11px}" +
+      "body .formbar .more,body .formbar .more select{font-size:13px}" +
       "@media print{#ledgerNav{display:none}}";
     document.head.appendChild(css);
     var nav = document.createElement("nav");
@@ -163,12 +169,14 @@
       ".lp-row+.lp-row{margin-top:8px}" +
       ".lp button{font:inherit;border:1px solid #e4e7eb;background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;color:inherit}" +
       ".lp button:hover{background:#eef2f6}.lp button:disabled{opacity:.35;cursor:default;background:#fff}" +
-      ".lp .lp-seg{display:inline-flex;border:1px solid #e4e7eb;border-radius:8px;overflow:hidden}" +
+      ".lp .lp-seg{display:inline-flex;border:1px solid #e4e7eb;border-radius:6px;overflow:hidden}" +
+      // 기간 막대 버튼도 메뉴와 같은 13px·같은 박스 크기 (사용자 요청)
+      ".lp button{font-family:inherit;font-size:13px;line-height:1.4;padding:6px 10px;border-radius:6px}" +
       ".lp .lp-seg button{border:0;border-radius:0}.lp .lp-seg button.on{background:#1f2933;color:#fff}" +
-      ".lp .lp-label{font-size:22px;font-weight:700;min-width:170px;text-align:center}" +
-      ".lp .lp-today{padding:4px 10px;font-size:14px}" +
-      ".lp-custom{font-size:14px;color:#616e7c}" +
-      ".lp-custom input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #cbd2d9;border-radius:8px;background:#fff;color:#1f2933;width:auto}" +
+      ".lp .lp-label{font-size:17px;font-weight:700;min-width:120px;text-align:center}" +
+      ".lp .lp-today{padding:6px 10px;font-size:13px}" +
+      ".lp-custom{font-size:13px;color:#616e7c}" +
+      ".lp-custom input{font:inherit;font-size:13px;padding:4px 8px;border:1px solid #cbd2d9;border-radius:6px;background:#fff;color:#1f2933;width:auto}" +
       ".lp-custom.on input{border-color:#1d64d8;background:#e8f0fd}" +
       "@media print{.lp button,.lp .lp-seg,.lp-custom{display:none!important}}";
     document.head.appendChild(css);
