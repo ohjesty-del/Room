@@ -77,7 +77,6 @@
   .alt-msg { font-size: 14px; color: var(--green); margin-right: auto; }
   .alt-msg.err { color: var(--red); }
   .codebox { font-family: ui-monospace, Consolas, monospace; background: #eef2f6; border-radius: 8px; padding: 9px 10px; color: var(--muted); }
-  .alt-hint { font-weight: normal; font-size: 12px; color: #5a6b7b; }
   tr.editing td { background: #fff8e6; }
   #itemTable input, #itemTable select { width: 100%; padding: 6px 8px; box-sizing: border-box; }
   #itemTable tfoot td { background: #f7fbff; border-top: 2px solid #d5e3f0; }
@@ -111,7 +110,9 @@
         <div><label for="altDir">입/출고</label>
           <select id="altDir"><option value="in">대체입고</option><option value="out">대체출고</option></select></div>
         <div><label for="altType">대체유형</label><select id="altType"></select></div>
-        <div><label for="altItemCode">품목코드 <span class="alt-hint" id="altItemHint"></span></label><input type="text" id="altItemCode" list="altCodeList" placeholder="등록된 품목코드 입력·선택" autocomplete="off"></div>
+        <div><label for="altItemCode">품목코드</label><input type="text" id="altItemCode" list="altCodeList" placeholder="등록된 품목코드 입력·선택" autocomplete="off"></div>
+        <div><label>품목구분</label><div class="codebox" id="altGroupView">품목코드를 넣으면 자동</div></div>
+        <div><label>품목명</label><div class="codebox" id="altNameView">품목코드를 넣으면 자동</div></div>
         <div><label for="altQty">수량</label><input type="text" id="altQty" inputmode="decimal" placeholder="예: 10"></div>
         <div style="grid-column: 1 / -1"><label for="altNote">비고</label><input type="text" id="altNote" placeholder="예: 거래처 견본, 유통기한 경과, 실사 차이"></div>
       </div>
@@ -122,7 +123,7 @@
         <button class="primary" id="altSave">+ 저장</button>
       </div>
       <p class="note">채번코드는 <b>대체-연도-월-순번</b>(예: 대체-2026-12-001)으로 일자 기준 달마다 001번부터 붙어요. 한 번 붙은 번호는 바뀌지 않고, 지운 번호는 다시 쓰지 않아요.<br>
-        품목구분·품목명은 따로 적지 않아요. 품목코드만 넣으면 <b>🏷️ 품목 등록</b>에 등록한 품목구분·품목명을 아래 리스트와 수불 리스트에 자동으로 보여 줘요. 없는 코드면 먼저 <a href="#items">품목 등록</a>에서 등록하세요.<br>
+        품목코드를 넣으면 <b>🏷️ 품목 등록</b>에 등록한 품목구분·품목명이 자동으로 나와요. 없는 코드면 먼저 <a href="#items">품목 등록</a>에서 등록하세요.<br>
         대체유형 — 대체입고: 샘플입고·품목변경입고·재고조정 / 대체출고: 샘플출고·품목변경출고·재고조정·폐기·자체사용·판매촉진·클레임.</p>
     </section>
     <section class="panel">
@@ -488,9 +489,9 @@
   function showAltItem() {
     var it = itemByCode($("altItemCode").value);
     var c = $("altItemCode").value.trim();
-    // 입력 칸은 따로 두지 않고, 품목코드 옆에 짧게 확인만 보여 줘요 (품목구분·품목명은 리스트에 자동 표시)
-    $("altItemHint").textContent = it ? "✓ " + it.group + " · " + it.name : c ? "⚠️ 등록되지 않은 코드" : "";
-    $("altItemHint").style.color = (c && !it) ? "var(--red)" : "";
+    $("altGroupView").textContent = it ? it.group : c ? "등록되지 않은 품목코드" : "품목코드를 넣으면 자동";
+    $("altNameView").textContent = it ? it.name : c ? "🏷️ 품목 등록에서 먼저 등록하세요" : "품목코드를 넣으면 자동";
+    $("altGroupView").style.color = $("altNameView").style.color = (c && !it) ? "var(--red)" : "";
   }
   var altEditId = null;
   function resetAltForm() {
