@@ -8,7 +8,7 @@
 <style>
 /* 레이아웃: 상단 어두운 바 + 탭, 아래 최대 1240px 작업 영역. 입력은 본문+보조 패널 2열, 좁으면 1열 */
 :root{
-  --bg:#EEF0EC; --panel:#FFFFFF; --sub:#F6F7F4; --ink:#16181D; --muted:#4A505B; --line:#D9DCE1; --line2:#E6E8EB;
+  --bg:#f5f7fa; --panel:#FFFFFF; --sub:#F6F7F4; --ink:#16181D; --muted:#4A505B; --line:#D9DCE1; --line2:#E6E8EB;
   --bar:#16181D; --barInk:#FFFFFF; --barMuted:#B9BEC7;
   --dr:#1F4FA8; --cr:#A04A0B; --ok:#1D6B3A; --okBg:#E4F0E8; --warn:#8A3A06; --errBg:#FBEAE0;
   --btn:#16181D; --btnInk:#FFFFFF; --focus:#1F4FA8;
@@ -25,22 +25,21 @@
   --bar:#0B0C0E; --barInk:#FFFFFF; --barMuted:#9AA1AB;
   --dr:#8FB0F0; --cr:#F0A672; --ok:#7FCB98; --okBg:#1C3024; --warn:#F0A672; --errBg:#3A2418;
   --btn:#E9EBEE; --btnInk:#121417; --focus:#8FB0F0; color-scheme:dark}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
 *{box-sizing:border-box}
-header{background:var(--bar);color:var(--barInk)}
+/* 상단: 매입매출장과 같은 모양 (흰 머리줄 + 제목·사업자 정보, 아래 버튼형 화면 전환) */
+header{background:#fff;border-bottom:1px solid #e4e7eb;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#1f2933;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.5}
+header h1{font-size:20px;margin:0}
+header .biz{color:#616e7c;font-size:15px}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:20px}
-.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-block:16px}
-.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.brand b{font-size:20px;letter-spacing:-.01em}
-.brand span,.period{color:var(--barMuted);font-size:13px}
-.period{font-family:var(--mono)}
-.store{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--barMuted);color:var(--barMuted)}
-.store.on{border-color:#6FBF8A;color:#9FE0B4}
-.store.off{border-color:#F0A672;color:#F7C29C}
-nav{display:flex;flex-wrap:wrap;gap:4px}
-nav button{height:46px;padding:0 18px;border:0;border-radius:8px 8px 0 0;background:transparent;color:var(--barMuted);font:inherit;font-weight:500;cursor:pointer}
-nav button[aria-pressed="true"]{background:var(--bg);color:var(--ink);font-weight:600}
-main{padding-block:26px 64px}
+.store{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #cbd2d9;color:#616e7c}
+.store.on{border-color:#6FBF8A;color:#1f8a4c}
+.store.off{border-color:#F0A672;color:#c46a00}
+.viewnav{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.viewnav button{font:inherit;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:16px;line-height:1.5;font-weight:600;padding:10px 18px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;cursor:pointer}
+.viewnav button:hover{background:var(--sub)}
+.viewnav button[aria-pressed="true"]{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
+main{padding-block:20px 64px}
 h1{margin:0;font-size:22px;text-wrap:balance}
 h2{margin:0;font-size:16px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
@@ -145,24 +144,25 @@ tr.lsub td{font-weight:700;background:#fafbfc}
 <body>
 
 <header>
-  <div class="wrap top">
-    <div class="brand"><b>일반분개장</b><span id="brandSub"></span></div>
-    <div class="row" style="gap:12px">
-      <span id="store" class="store">저장소 연결 중</span>
-      <span class="period" id="period"></span>
-    </div>
+  <div>
+    <h1>📘 일반분개장</h1>
+    <div class="biz" id="brandSub"></div>
   </div>
-  <nav class="wrap" aria-label="메뉴" id="tabs">
-    <button type="button" data-tab="entry" aria-pressed="true">전표 입력</button>
-    <button type="button" data-tab="journal" aria-pressed="false">분개장</button>
-    <button type="button" data-tab="ledger" aria-pressed="false">계정별 원장</button>
-    <button type="button" data-tab="partner" aria-pressed="false">거래처원장</button>
-    <button type="button" data-tab="trial" aria-pressed="false">시산표</button>
-    <button type="button" data-tab="accts" aria-pressed="false">계정과목</button>
-  </nav>
+  <div class="tools">
+    <span id="store" class="store">저장소 연결 중</span>
+  </div>
 </header>
 
 <main class="wrap">
+  <!-- 화면 전환 (매입매출장과 같은 모양) -->
+  <div class="viewnav" aria-label="화면 전환" id="tabs">
+    <button type="button" data-tab="entry" aria-pressed="true">📝 전표 입력</button>
+    <button type="button" data-tab="journal" aria-pressed="false">📘 분개장</button>
+    <button type="button" data-tab="ledger" aria-pressed="false">📒 계정별 원장</button>
+    <button type="button" data-tab="partner" aria-pressed="false">🤝 거래처원장</button>
+    <button type="button" data-tab="trial" aria-pressed="false">⚖️ 시산표</button>
+    <button type="button" data-tab="accts" aria-pressed="false">🗂️ 계정과목</button>
+  </div>
   <!-- 기간 (공통 기간 막대: ledger-sync.js) — 분개장·계정별 원장·거래처원장·시산표에 함께 적용 -->
   <div id="periodBar" hidden></div>
   <!-- 전표 입력 -->
@@ -579,7 +579,6 @@ tr.lsub td{font-weight:700;background:#fafbfc}
     return Object.keys(s).sort(function(a,b){ return a.localeCompare(b,'ko'); });
   }
 
-  $('period').textContent = '회계기간 ' + new Date().getFullYear() + '.01.01 – ' + new Date().getFullYear() + '.12.31';
   $('f-date').value = today();
 
   // 계정과목 select 옵션

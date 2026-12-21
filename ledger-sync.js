@@ -123,11 +123,11 @@
     var css = document.createElement("style");
     css.textContent =
       "#ledgerNav{background:#1f2933;color:#fff;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}" +
-      "#ledgerNav .in{max-width:1200px;margin:0 auto;padding:0 12px;display:flex;align-items:stretch;gap:2px;overflow-x:auto}" +
-      "#ledgerNav a{display:flex;align-items:center;gap:6px;padding:10px 14px;color:#cbd2d9;text-decoration:none;font-size:15px;white-space:nowrap;border-bottom:3px solid transparent}" +
+      "#ledgerNav .in{max-width:1400px;margin:0 auto;padding:0 8px;display:flex;align-items:stretch;gap:0;overflow-x:auto}" +
+      "#ledgerNav a{display:flex;align-items:center;gap:4px;padding:9px 9px;color:#cbd2d9;text-decoration:none;font-size:13px;white-space:nowrap;border-bottom:3px solid transparent}" +
       "#ledgerNav a:hover{color:#fff;background:rgba(255,255,255,.06)}" +
       "#ledgerNav a.on{color:#fff;font-weight:700;border-bottom-color:#5b9cff}" +
-      "#ledgerNav .no{font-size:12px;opacity:.7}" +
+      "#ledgerNav .no{font-size:11px;opacity:.7}" +
       "@media print{#ledgerNav{display:none}}";
     document.head.appendChild(css);
     var nav = document.createElement("nav");
@@ -502,9 +502,9 @@
     if (xlCss) return; xlCss = true;
     var css = document.createElement("style");
     css.textContent =
-      "#ledgerNav .xl{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 0 0 12px}" +
+      "#ledgerNav .xl{margin-left:auto;display:flex;align-items:center;gap:4px;padding:0 0 0 8px}" +
       // 화면마다 다른 button 모양이 섞이지 않도록 !important로 고정
-      "#ledgerNav .xl button{font-family:inherit!important;font-size:13px!important;font-weight:400!important;line-height:1.4!important;white-space:nowrap;border:1px solid rgba(255,255,255,.35)!important;background:transparent!important;color:#fff!important;border-radius:6px!important;padding:4px 10px!important;margin:0!important;height:auto!important;min-height:0!important;box-shadow:none!important;cursor:pointer}" +
+      "#ledgerNav .xl button{font-family:inherit!important;font-size:12px!important;font-weight:400!important;line-height:1.4!important;white-space:nowrap;border:1px solid rgba(255,255,255,.35)!important;background:transparent!important;color:#fff!important;border-radius:6px!important;padding:3px 7px!important;margin:0!important;height:auto!important;min-height:0!important;box-shadow:none!important;cursor:pointer}" +
       "#ledgerNav .xl button:hover{background:rgba(255,255,255,.12)!important}" +
       "#ledgerNav .xl .cl-btn.on{border-color:#f0b429!important;color:#ffd166!important}" +
       "#lsModal{position:fixed;inset:0;background:rgba(15,23,32,.45);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}" +
