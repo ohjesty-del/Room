@@ -78,6 +78,8 @@
   .alt-msg.err { color: var(--red); }
   .codebox { font-family: ui-monospace, Consolas, monospace; background: #eef2f6; border-radius: 8px; padding: 9px 10px; color: var(--muted); }
   tr.editing td { background: #fff8e6; }
+  #itemTable input, #itemTable select { width: 100%; padding: 6px 8px; box-sizing: border-box; }
+  #itemTable tfoot td { background: #f7fbff; border-top: 2px solid #d5e3f0; }
   @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } .agrid { grid-template-columns: 1fr 1fr; } }
   @media print { .period button, .period .seg, .tabs, .subtabs, .filters, a.edit, #altFormPanel, .noprint { display: none !important; } body { background: #fff; } }
 </style>
@@ -90,11 +92,11 @@
 </header>
 
 <main>
-  <!-- 하위 메뉴 (주소 끝 #alt = 대체입출고, #alt=ID = 그 건 수정, #items = 품목코드 등록) -->
+  <!-- 하위 메뉴 (주소 끝 #alt = 대체입출고, #alt=ID = 그 건 수정, #items = 품목 등록) -->
   <div class="subtabs" id="subtabs">
     <button data-sub="list">📦 수불 리스트</button>
     <button data-sub="alt">🔁 대체입출고</button>
-    <button data-sub="items">🏷️ 품목코드 등록</button>
+    <button data-sub="items">🏷️ 품목 등록</button>
   </div>
   <div id="periodBar"></div>
 
@@ -121,7 +123,7 @@
         <button class="primary" id="altSave">+ 저장</button>
       </div>
       <p class="note">채번코드는 <b>대체-연도-월-순번</b>(예: 대체-2026-12-001)으로 일자 기준 달마다 001번부터 붙어요. 한 번 붙은 번호는 바뀌지 않고, 지운 번호는 다시 쓰지 않아요.<br>
-        품목코드를 넣으면 <b>🏷️ 품목코드 등록</b>에 등록한 품목구분·품목명이 자동으로 나와요. 없는 코드면 먼저 <a href="#items">품목코드 등록</a>에서 등록하세요.<br>
+        품목코드를 넣으면 <b>🏷️ 품목 등록</b>에 등록한 품목구분·품목명이 자동으로 나와요. 없는 코드면 먼저 <a href="#items">품목 등록</a>에서 등록하세요.<br>
         대체유형 — 대체입고: 샘플입고·품목변경입고·재고조정 / 대체출고: 샘플출고·품목변경출고·재고조정·폐기·자체사용·판매촉진·클레임.</p>
     </section>
     <section class="panel">
@@ -136,32 +138,27 @@
     </section>
   </div>
 
-  <!-- 재고수불리스트 > 품목코드 등록 -->
+  <!-- 재고수불리스트 > 품목 등록: 등록된 품목 리스트 + 맨 아래 빈 줄에서 새 품목 등록 -->
   <div id="sub-items" hidden>
-    <section class="panel" id="itemFormPanel">
-      <h2 id="itemFormTitle">품목코드 등록</h2>
-      <div class="agrid">
-        <div><label for="itemCode">품목코드</label><input type="text" id="itemCode" placeholder="예: RM-001" autocomplete="off"></div>
-        <div><label for="itemGroup">품목구분</label>
-          <select id="itemGroup"><option>원재료</option><option>부재료</option><option>상품</option><option>제품</option><option>반제품</option></select></div>
-        <div style="grid-column: span 2"><label for="itemName">품목명</label><input type="text" id="itemName" placeholder="예: 딸기"></div>
-      </div>
-      <div class="form-actions">
-        <span class="alt-msg" id="itemMsg"></span>
-        <button id="itemCancel" hidden>수정 취소</button>
-        <button class="primary" id="itemSave">+ 등록</button>
-      </div>
-      <p class="note">품목코드는 한 번 등록하면 바꿀 수 없어요 (대체입출고가 이 코드로 품목을 찾기 때문이에요). 품목구분·품목명은 수정할 수 있고, 고치면 그 코드를 쓴 대체입출고에도 바로 반영돼요. 대체입출고에서 쓰고 있는 코드는 지울 수 없어요.</p>
-    </section>
     <section class="panel">
-      <h2>등록된 품목코드</h2>
+      <h2>품목 등록</h2>
       <div class="filters" style="grid-template-columns: 1fr"><div><label for="itemSearch">품목코드·품목명 검색</label><input type="text" id="itemSearch" placeholder="예: RM, 딸기"></div></div>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="noprint"></th></tr></thead>
+        <table id="itemTable">
+          <thead><tr><th style="width:180px">품목코드</th><th style="width:150px">품목구분</th><th>품목명</th><th class="noprint" style="width:150px"></th></tr></thead>
           <tbody id="itemRows"></tbody>
+          <tfoot class="noprint">
+            <tr class="new-row">
+              <td><input type="text" id="itemCode" placeholder="새 코드 (예: RM-001)" autocomplete="off"></td>
+              <td><select id="itemGroup"><option>원재료</option><option>부재료</option><option>상품</option><option>제품</option><option>반제품</option></select></td>
+              <td><input type="text" id="itemName" placeholder="품목명 (예: 딸기)"></td>
+              <td><button class="primary small" id="itemSave">+ 등록</button></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
+      <div class="form-actions" style="justify-content:flex-start"><span class="alt-msg" id="itemMsg"></span></div>
+      <p class="note">맨 아래 빈 줄에 품목코드·품목구분·품목명을 넣고 <b>+ 등록</b>(또는 Enter)을 누르면 새 품목이 생겨요. 품목코드는 한 번 등록하면 바꿀 수 없어요 (매입매출장·작업지시서·대체입출고가 이 코드로 품목을 찾기 때문이에요). 품목구분·품목명은 <b>수정</b>으로 고칠 수 있고, 고치면 그 코드를 쓴 모든 화면에 바로 반영돼요. 어디서든 쓰고 있는 코드는 지울 수 없어요.</p>
     </section>
   </div>
 
@@ -314,7 +311,7 @@
       if (!inR(e.date)) return;
       var group = e.type === "buy" ? BUY_GROUP[e.category] : SALE_GROUP[e.category];
       if (!group) return; // 재고 거래가 아닌 예전 분류
-      var it = e.itemCode ? itemByCode(e.itemCode) : null; // 품목코드가 있으면 품목코드 등록의 품목구분·품목명
+      var it = e.itemCode ? itemByCode(e.itemCode) : null; // 품목코드가 있으면 품목 등록의 품목구분·품목명
       push({ date: e.date, ref: e.code || "", src: "매입매출장", type: e.type === "buy" ? "buy" : "sale",
         group: it ? it.group : group, name: it ? it.name : (e.item || ""), qty: e.qty, unit: e.unit || "", amount: +e.supply || 0,
         who: [e.partner, e.memo].filter(Boolean).join(" · "), href: LedgerSync.editUrl(e.id), pending: LedgerSync.isPendingInvoice(e) });
@@ -480,7 +477,7 @@
     $("altType").innerHTML = list.map(function (t) { return "<option>" + t + "</option>"; }).join("");
     if (val && list.indexOf(val) >= 0) $("altType").value = val;
   }
-  // 품목코드 → 품목구분·품목명 (원본은 품목코드 등록 하나뿐)
+  // 품목코드 → 품목구분·품목명 (원본은 품목 등록 하나뿐)
   function itemByCode(code) {
     code = String(code || "").trim();
     return code ? items.filter(function (x) { return x.code === code; })[0] : null;
@@ -493,7 +490,7 @@
     var it = itemByCode($("altItemCode").value);
     var c = $("altItemCode").value.trim();
     $("altGroupView").textContent = it ? it.group : c ? "등록되지 않은 품목코드" : "품목코드를 넣으면 자동";
-    $("altNameView").textContent = it ? it.name : c ? "🏷️ 품목코드 등록에서 먼저 등록하세요" : "품목코드를 넣으면 자동";
+    $("altNameView").textContent = it ? it.name : c ? "🏷️ 품목 등록에서 먼저 등록하세요" : "품목코드를 넣으면 자동";
     $("altGroupView").style.color = $("altNameView").style.color = (c && !it) ? "var(--red)" : "";
   }
   var altEditId = null;
@@ -525,9 +522,9 @@
     var date = $("altDate").value, code = $("altItemCode").value.trim(), qty = parseQty($("altQty").value);
     if (!date) { altMsg("일자를 넣어 주세요.", true); $("altDate").focus(); return; }
     if (!code) { altMsg("품목코드를 넣어 주세요.", true); $("altItemCode").focus(); return; }
-    if (!itemByCode(code)) { altMsg("등록되지 않은 품목코드예요. 🏷️ 품목코드 등록에서 먼저 등록하세요.", true); $("altItemCode").focus(); return; }
+    if (!itemByCode(code)) { altMsg("등록되지 않은 품목코드예요. 🏷️ 품목 등록에서 먼저 등록하세요.", true); $("altItemCode").focus(); return; }
     if (!(qty > 0)) { altMsg("수량을 넣어 주세요.", true); $("altQty").focus(); return; }
-    // 품목구분·품목명은 저장하지 않아요 (품목코드 등록이 원본)
+    // 품목구분·품목명은 저장하지 않아요 (품목 등록이 원본)
     var m = { id: altEditId || newId(), date: date, dir: $("altDir").value, altType: $("altType").value, itemCode: code, qty: qty, note: $("altNote").value.trim() };
     var msg;
     if (altEditId) {
@@ -586,7 +583,7 @@
   $("altItemCode").addEventListener("input", showAltItem);
   $("altItemCode").addEventListener("change", showAltItem);
 
-  // ---------- 품목코드 등록 (원본: easyLedger.items) ----------
+  // ---------- 품목 등록 (원본: easyLedger.items) ----------
   function saveItems() {
     try { localStorage.setItem(LedgerSync.KEYS.items, JSON.stringify({ items: items })); }
     catch (e) { itemMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
@@ -594,43 +591,42 @@
     return true;
   }
   function itemMsg(t, err) { $("itemMsg").textContent = t || ""; $("itemMsg").className = "alt-msg" + (err ? " err" : ""); }
-  var itemEditId = null;
-  function resetItemForm() {
-    itemEditId = null;
-    $("itemCode").value = ""; $("itemCode").disabled = false; $("itemGroup").value = "원재료"; $("itemName").value = "";
-    $("itemFormTitle").textContent = "품목코드 등록";
-    $("itemSave").textContent = "+ 등록"; $("itemCancel").hidden = true;
+  var itemEditId = null; // 리스트 안에서 고치고 있는 품목
+  var GROUPS = ["원재료", "부재료", "상품", "제품", "반제품"];
+  function resetItemForm() { // 맨 아래 새 품목 줄 비우기
+    $("itemCode").value = ""; $("itemGroup").value = "원재료"; $("itemName").value = "";
   }
   function editItem(id) {
-    var x = items.filter(function (i) { return i.id === id; })[0];
-    if (!x) return;
     itemEditId = id;
-    $("itemCode").value = x.code; $("itemCode").disabled = true; $("itemGroup").value = x.group; $("itemName").value = x.name;
-    $("itemFormTitle").textContent = "품목 수정 · " + x.code;
-    $("itemSave").textContent = "수정 저장"; $("itemCancel").hidden = false;
     itemMsg("");
     renderItems();
-    $("itemFormPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    var el = $("itemEditName"); if (el) { el.focus(); el.select(); }
   }
+  function cancelEditItem() { itemEditId = null; itemMsg(""); renderItems(); }
+  // 리스트 줄에서 고친 품목구분·품목명 저장 (품목코드는 못 바꿈)
+  function saveEditItem() {
+    var x = items.filter(function (i) { return i.id === itemEditId; })[0];
+    if (!x) { itemMsg("이 품목은 다른 화면에서 지워져서 저장하지 못했어요.", true); itemEditId = null; renderItems(); return; }
+    var name = $("itemEditName").value.trim();
+    if (!name) { itemMsg("품목명을 넣어 주세요.", true); $("itemEditName").focus(); return; }
+    x.group = $("itemEditGroup").value; x.name = name;
+    if (!saveItems()) { reload(); return; }
+    itemEditId = null;
+    itemMsg("수정했어요 · " + x.code);
+    render();
+  }
+  // 맨 아래 빈 줄에서 새 품목 등록
   function saveItemForm() {
     var code = $("itemCode").value.trim(), name = $("itemName").value.trim(), group = $("itemGroup").value;
     if (!code) { itemMsg("품목코드를 넣어 주세요.", true); $("itemCode").focus(); return; }
+    if (itemByCode(code)) { itemMsg("이미 등록된 품목코드예요: " + code, true); $("itemCode").focus(); return; }
     if (!name) { itemMsg("품목명을 넣어 주세요.", true); $("itemName").focus(); return; }
-    var msg;
-    if (itemEditId) {
-      var x = items.filter(function (i) { return i.id === itemEditId; })[0];
-      if (!x) { itemMsg("이 품목은 다른 화면에서 지워져서 저장하지 못했어요.", true); resetItemForm(); return; }
-      x.group = group; x.name = name;
-      msg = "수정했어요 · " + x.code;
-    } else {
-      if (itemByCode(code)) { itemMsg("이미 등록된 품목코드예요: " + code, true); $("itemCode").focus(); return; }
-      items.push({ id: newId(), code: code, group: group, name: name });
-      msg = "등록했어요 · " + code;
-    }
+    items.push({ id: newId(), code: code, group: group, name: name });
     if (!saveItems()) { reload(); return; }
     resetItemForm();
-    itemMsg(msg);
+    itemMsg("등록했어요 · " + code);
     render();
+    $("itemCode").focus();
   }
   function deleteItem(id) {
     var x = items.filter(function (i) { return i.id === id; })[0];
@@ -646,7 +642,7 @@
     if (!confirm(x.code + " " + x.name + " 품목코드를 지울까요?")) return;
     items = items.filter(function (i) { return i.id !== id; });
     if (!saveItems()) { reload(); return; }
-    if (itemEditId === id) resetItemForm();
+    if (itemEditId === id) itemEditId = null;
     itemMsg("지웠어요 · " + x.code);
     render();
   }
@@ -655,17 +651,28 @@
     var list = items.filter(function (x) { return !q || (x.code + " " + x.name).toLowerCase().indexOf(q) >= 0; })
       .sort(function (a, b) { return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; });
     $("itemRows").innerHTML = list.length ? list.map(function (x) {
-      return "<tr" + (x.id === itemEditId ? ' class="editing"' : "") + '><td class="code">' + esc(x.code) + "</td><td>" + esc(x.group) + "</td><td>" + esc(x.name) + "</td>" +
+      if (x.id === itemEditId) {
+        return '<tr class="editing"><td class="code">' + esc(x.code) + "</td>" +
+          '<td><select id="itemEditGroup">' + GROUPS.map(function (g) { return "<option" + (g === x.group ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select></td>" +
+          '<td><input type="text" id="itemEditName" value="' + esc(x.name) + '"></td>' +
+          '<td class="noprint"><button class="small primary" data-item-save="1">저장</button> <button class="small" data-item-cancel="1">취소</button></td></tr>';
+      }
+      return '<tr><td class="code">' + esc(x.code) + "</td><td>" + esc(x.group) + "</td><td>" + esc(x.name) + "</td>" +
         '<td class="noprint"><button class="small" data-item-edit="' + x.id + '">수정</button> <button class="small danger" data-item-del="' + x.id + '">삭제</button></td></tr>';
-    }).join("") : '<tr><td colspan="4" class="empty">' + (q ? "검색에 맞는 품목이 없어요." : "등록된 품목코드가 없어요. 위에서 등록하세요.") + "</td></tr>";
+    }).join("") : '<tr><td colspan="4" class="empty">' + (q ? "검색에 맞는 품목이 없어요." : "등록된 품목이 없어요. 맨 아래 빈 줄에서 등록하세요.") + "</td></tr>";
   }
   $("itemSave").addEventListener("click", saveItemForm);
-  $("itemCancel").addEventListener("click", function () { resetItemForm(); itemMsg(""); renderItems(); });
   $("itemSearch").addEventListener("input", renderItems);
   $("itemRows").addEventListener("click", function (e) {
     var ed = e.target.closest("[data-item-edit]"), dl = e.target.closest("[data-item-del]");
     if (ed) editItem(ed.dataset.itemEdit);
     if (dl) deleteItem(dl.dataset.itemDel);
+    if (e.target.closest("[data-item-save]")) saveEditItem();
+    if (e.target.closest("[data-item-cancel]")) cancelEditItem();
+  });
+  $("itemRows").addEventListener("keydown", function (e) {
+    if (e.target.id === "itemEditName" && e.key === "Enter") saveEditItem();
+    if (e.key === "Escape" && itemEditId) cancelEditItem();
   });
   ["itemCode", "itemName"].forEach(function (id) {
     $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") saveItemForm(); });
@@ -686,7 +693,7 @@
     $("sub-list").hidden = sub !== "list";
     $("sub-alt").hidden = sub !== "alt";
     $("sub-items").hidden = sub !== "items";
-    $("periodBar").hidden = sub === "items";   // 품목코드 등록은 기간과 상관없어요
+    $("periodBar").hidden = sub === "items";   // 품목 등록은 기간과 상관없어요
     history.replaceState(null, "", sub === "alt" ? "#alt" : sub === "items" ? "#items" : location.pathname + location.search);
   }
   $("subtabs").addEventListener("click", function (e) {

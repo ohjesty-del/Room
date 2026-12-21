@@ -260,7 +260,7 @@
       </div>
       <div>
         <label for="fItemCode">품목코드 <span class="hint" id="fItemCodeHint"></span></label>
-        <input type="text" id="fItemCode" placeholder="재고수불리스트 → 품목코드 등록" list="itemCodeList" autocomplete="off">
+        <input type="text" id="fItemCode" placeholder="재고수불리스트 → 품목 등록" list="itemCodeList" autocomplete="off">
         <datalist id="itemCodeList"></datalist>
       </div>
       <div>
@@ -503,7 +503,7 @@
     } catch (e) { /* 저장된 값이 깨졌으면 새로 시작 */ }
     return { business: null, entries: [], seq: {} };
   }
-  // 품목코드가 있는 거래는 품목코드만 저장하고, 품목명은 품목코드 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
+  // 품목코드가 있는 거래는 품목코드만 저장하고, 품목명은 품목 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
   function resolveItems(data) {
     data.entries.forEach(function (e) {
       var it = e.itemCode ? LedgerSync.findItem(e.itemCode) : null;
@@ -511,7 +511,7 @@
     });
     return data;
   }
-  // 저장할 때 품목코드 등록에서 가져온 품목명은 빼요 (복사본을 만들지 않기)
+  // 저장할 때 품목 등록에서 가져온 품목명은 빼요 (복사본을 만들지 않기)
   function dropCopied(k, v) {
     if (v && typeof v === "object" && v.itemCode && LedgerSync.findItem(v.itemCode)) {
       var o = {}; Object.keys(v).forEach(function (x) { if (x !== "item") o[x] = v[x]; }); return o;
@@ -694,7 +694,7 @@
     var code = $("fItemCode").value.trim();
     if (!code) return { ok: true, item: null };
     var it = LedgerSync.findItem(code);
-    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요 (재고수불리스트 → 품목코드 등록)" };
+    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요 (재고수불리스트 → 품목 등록)" };
     var cat = GROUP_CAT[formType][it.group];
     if (!cat) return { ok: false, item: it, msg: it.group + "은(는) " + (formType === "sale" ? "매출" : "매입") + " 품목이 아니에요" };
     return { ok: true, item: it, cat: cat };
@@ -1278,7 +1278,7 @@
         }
         if ($("bizModal").classList.contains("show") === false && !state.business) openBiz();
       }
-      resolveItems(state); // 품목코드 등록에서 품목명이 바뀌었으면 바로 반영
+      resolveItems(state); // 품목 등록에서 품목명이 바뀌었으면 바로 반영
       render();
     });
   }

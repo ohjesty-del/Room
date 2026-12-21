@@ -159,7 +159,7 @@
         <div><label for="woDate">지시일</label><input type="date" id="woDate"></div>
         <div><label for="woKind">제품구분</label>
           <select id="woKind"><option value="prod">제품</option><option value="semi">반제품</option><option value="wip">재공품</option></select></div>
-        <div><label for="woPcode">품목코드 <span class="wo-hint" id="woPcodeHint"></span></label><input type="text" id="woPcode" list="woCodeListP" autocomplete="off" placeholder="품목코드 등록에서"></div>
+        <div><label for="woPcode">품목코드 <span class="wo-hint" id="woPcodeHint"></span></label><input type="text" id="woPcode" list="woCodeListP" autocomplete="off" placeholder="품목 등록에서"></div>
         <div><label for="woProduct">제품명</label><input type="text" id="woProduct" list="woNameList" placeholder="예: 딸기잼 500g"></div>
         <div><label for="woQty">생산량</label><input type="text" id="woQty" inputmode="decimal" placeholder="예: 1,000"></div>
         <div><label for="woUnit">단위</label><input type="text" id="woUnit" list="woUnitList" placeholder="예: 개"></div>
@@ -437,7 +437,7 @@
     });
     resolveWoItems();
   }
-  // 품목코드가 있으면 제품명·자재명은 품목코드 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
+  // 품목코드가 있으면 제품명·자재명은 품목 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
   function resolveWoItems() {
     wo.orders.forEach(function (o) {
       var p = o.pcode ? LedgerSync.findItem(o.pcode) : null;
@@ -448,7 +448,7 @@
       });
     });
   }
-  // 저장할 때는 품목코드 등록에서 가져온 이름을 빼요 (복사본을 만들지 않기)
+  // 저장할 때는 품목 등록에서 가져온 이름을 빼요 (복사본을 만들지 않기)
   function dropCopiedWo(k, v) {
     if (!v || typeof v !== "object" || Array.isArray(v)) return v;
     var drop = (v.pcode && LedgerSync.findItem(v.pcode)) ? "product" : (v.code && v.kind && LedgerSync.findItem(v.code)) ? "name" : null;
@@ -803,7 +803,7 @@
     renderClosing();
   }
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
-  LedgerSync.onChange(function () { reload(); render(); syncPcode(); renderWoLines(); }); // 품목코드 등록이 바뀌면 입력 중인 칸도 새 이름으로
+  LedgerSync.onChange(function () { reload(); render(); syncPcode(); renderWoLines(); }); // 품목 등록이 바뀌면 입력 중인 칸도 새 이름으로
   reload();
   render();
   openPendingWo();

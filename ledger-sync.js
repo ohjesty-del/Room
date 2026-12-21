@@ -33,7 +33,7 @@
     workOrders: "easyLedger.workOrders",
     vatInputs: "easyLedger.vatInputs",
     altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note } ] }
-    items: "easyLedger.items"         // 품목코드 등록 { items: [ { id, code, group, name } ] }   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
+    items: "easyLedger.items"         // 품목 등록 { items: [ { id, code, group, name } ] }   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
   var PAGES = [
@@ -285,7 +285,7 @@
     // 작업지시서 수정 화면 주소
     woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
     altEditUrl: function (moveId) { return "inventory.html#alt=" + encodeURIComponent(moveId); },
-    // 품목코드 등록(easyLedger.items)에서 품목 찾기: { code, group, name } 또는 null
+    // 품목 등록(easyLedger.items)에서 품목 찾기: { code, group, name } 또는 null
     // 매입매출장·작업지시서·대체입출고는 품목코드만 저장하고, 품목명·품목구분은 이걸로 그때그때 찾아요 (원본은 한 곳)
     findItem: findItem,
     itemList: function () { findItem(""); return itemCache.list.slice(); },
