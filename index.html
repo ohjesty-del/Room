@@ -260,7 +260,7 @@
       </div>
       <div>
         <label for="fItemCode">품목코드 <span class="hint" id="fItemCodeHint"></span></label>
-        <input type="text" id="fItemCode" placeholder="재고수불리스트 → 품목 등록" list="itemCodeList" autocomplete="off">
+        <input type="text" id="fItemCode" placeholder="재고 관리 → 품목 등록" list="itemCodeList" autocomplete="off">
         <datalist id="itemCodeList"></datalist>
       </div>
       <div>
@@ -694,7 +694,7 @@
     var code = $("fItemCode").value.trim();
     if (!code) return { ok: true, item: null };
     var it = LedgerSync.findItem(code);
-    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요 (재고수불리스트 → 품목 등록)" };
+    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요 (재고 관리 → 품목 등록)" };
     var cat = GROUP_CAT[formType][it.group];
     if (!cat) return { ok: false, item: it, msg: it.group + "은(는) " + (formType === "sale" ? "매출" : "매입") + " 품목이 아니에요" };
     return { ok: true, item: it, cat: cat };
@@ -786,7 +786,7 @@
       date: date,
       partner: $("fPartner").value.trim(),
       category: $("fCategory").value,
-      // 재고수불리스트에서 쓰는 품목명·수량·단위 (비워도 저장돼요)
+      // 재고 관리에서 쓰는 품목명·수량·단위 (비워도 저장돼요)
       item: ic.item ? ic.item.name : $("fItem").value.trim(),
       qty: parseQty($("fQty").value),
       unit: $("fUnit").value.trim(),
@@ -876,14 +876,14 @@
   // 매입매출장 마감일까지(그날 포함)는 거래를 추가·수정·삭제할 수 없어요.
   // 거래일·세금계산서 작성일자·외상 완료일 중 하나라도 마감일 이전이면 그 거래는 잠겨요.
   // 예외: 미발행 거래에 세금계산서를 '발행'으로 바꾸는 것은 (다른 칸을 그대로 두고, 작성일자가 마감 뒤면) 할 수 있어요.
-  // 재고수불리스트 마감일까지의 거래일(입고·출고)도 잠가요 (그날까지의 수불 수량이 바뀌지 않도록).
+  // 재고 관리 마감일까지의 거래일(입고·출고)도 잠가요 (그날까지의 수불 수량이 바뀌지 않도록).
   function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
   function closedOn(d) { return LedgerSync.isClosed("easy", d); }
   var lockWhy = "";
   function closedText() { return lockWhy || ("매입매출장이 " + LedgerSync.closedDate("easy") + "까지 마감되어"); }
   function entryLocked(e) {
     if (closedOn(e.date) || closedOn(LedgerSync.bookDate(e)) || (e.settled && closedOn(e.settledDate))) { lockWhy = ""; return true; }
-    if (invClosed(e.date)) { lockWhy = "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; return true; }
+    if (invClosed(e.date)) { lockWhy = "재고 관리가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; return true; }
     return false;
   }
   var LOCK_SAME = ["type", "date", "partner", "category", "itemCode", "qty", "unit", "supply", "vat", "evidence", "pay", "memo"];
@@ -1361,7 +1361,7 @@
         { h: "거래일", req: true, text: true, note: "입고일·출고일 (재고수불·채번 기준)", ex: "2026-12-01", w: 12 },
         { h: "거래처", note: "거래처 이름", ex: "○○상사", w: 16 },
         { h: "분류", note: "매출: 상품매출·제품매출·반제품매출 / 매입: 상품·원재료·부재료. 품목코드를 적으면 비워도 돼요 (품목구분으로 자동)", ex: "원재료", w: 12 },
-        { h: "품목코드", text: true, note: "재고수불리스트 → 🏷️ 품목 등록에 있는 코드. 적으면 품목명·분류가 자동으로 정해져요", ex: "RM-001", w: 12 },
+        { h: "품목코드", text: true, note: "재고 관리 → 🏷️ 품목 등록에 있는 코드. 적으면 품목명·분류가 자동으로 정해져요", ex: "RM-001", w: 12 },
         { h: "품목명", note: "품목코드가 없을 때 직접 적는 품목명 (재고수불용)", ex: "딸기", w: 16 },
         { h: "수량", note: "숫자 (재고수불용)", ex: 300, w: 9 },
         { h: "단위", note: "예: 개, kg, 박스", ex: "kg", w: 8 },
@@ -1420,7 +1420,7 @@
         var code = X.str(r["품목코드"]), cat = X.str(r["분류"]), it = null;
         if (code && type) {
           it = LedgerSync.findItem(code);
-          if (!it) bad("품목코드 " + code + "는 등록되지 않았어요 (재고수불리스트 → 품목 등록)");
+          if (!it) bad("품목코드 " + code + "는 등록되지 않았어요 (재고 관리 → 품목 등록)");
           else if (!GROUP_CAT[type][it.group]) bad(code + "(" + it.group + ")는 " + (type === "sale" ? "매출" : "매입") + " 품목이 아니에요");
           else cat = GROUP_CAT[type][it.group];
         }
@@ -1436,7 +1436,7 @@
             if (!invDate) invDate = date;
           }
         }
-        if (date && invClosed(date)) bad("재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어 거래일 " + date + "인 거래는 올릴 수 없어요");
+        if (date && invClosed(date)) bad("재고 관리가 " + LedgerSync.closedDate("inventory") + "까지 마감되어 거래일 " + date + "인 거래는 올릴 수 없어요");
         else if (date && closedOn(date)) bad(closedText() + " 거래일 " + date + "인 거래는 올릴 수 없어요");
         else if (invDate && closedOn(invDate)) bad(closedText() + " 작성일자 " + invDate + "인 거래는 올릴 수 없어요");
         if (errors.length > errN) return;

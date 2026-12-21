@@ -34,7 +34,8 @@
     journalAccounts: "easyLedger.journal.accounts",
     workOrders: "easyLedger.workOrders",
     vatInputs: "easyLedger.vatInputs",
-    altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note } ] }
+    altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note, countId? } ] } (countId = 재고조정의 근거 실사)
+    stockCounts: "easyLedger.stockCounts", // 실사등록 { seq: { "YYYY-MM": 마지막 순번 }, counts: [ { id, code, date, lines: [ { itemCode, qty, note } ] } ] }
     closing: "easyLedger.closing",
     partners: "easyLedger.partners",  // 거래처 관리 { items: [ { id, code, name, idType, idNo, ceo, zip, addr, phone, bank, account, holder, status, closeDate, checkedAt } ] }
     settings: "easyLedger.settings",  // 설정 { ntsServiceKey: 공공데이터포털 인증키 (휴·폐업 조회) }    // 마감 { journal: { date, history: [ { date, at } ] }, easy: { … } }  (date까지 수정 불가)
@@ -44,7 +45,7 @@
   var PAGES = [
     { file: "journal.html",   icon: "📘", name: "일반분개장",     desc: "재고 구입·판매 외의 거래" },
     { file: "index.html",     icon: "📒", name: "매입매출장",     desc: "재고 구입·판매" },
-    { file: "inventory.html", icon: "📦", name: "재고수불리스트", desc: "입고·출고 수불" },
+    { file: "inventory.html", icon: "📦", name: "재고 관리", desc: "품목·수불·실사·재고조정" },
     { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
     { file: "closing.html",   icon: "📊", name: "원가계산·법인결산", desc: "제조·매출원가 계산, 결산 정리·재무제표" },
     { file: "partners.html",  icon: "🤝", name: "거래처 관리",     desc: "거래처 등록·조회, 휴·폐업 조회" }
@@ -621,14 +622,14 @@
 
 
   // ---------------------------------------------------------------
-  // 마감 (일반분개장 = "journal", 매입매출장 = "easy", 재고수불리스트 = "inventory")
+  // 마감 (일반분개장 = "journal", 매입매출장 = "easy", 재고 관리 = "inventory")
   //   - 재고 마감은 그날까지의 수불 수량을 고정해요: 대체입출고(일자), 작업지시서(지시일), 매입매출장 거래(거래일)를 잠가요.
   //   - 마감일을 정하면 그날까지(그날 포함)의 자료는 추가·수정·삭제할 수 없어요.
   //   - 원본: easyLedger.closing = { journal: { date: "YYYY-MM-DD", history: [ { date, at } ] }, easy: { … } }
   //   - 마감 취소는 바로 앞 마감일로 되돌려요 (처음 마감이면 마감 없음).
   //   - 각 화면은 저장·삭제 전에 LedgerSync.isClosed(장부, 날짜)로 확인해요.
   // ---------------------------------------------------------------
-  var BOOK_NAME = { journal: "일반분개장", easy: "매입매출장", inventory: "재고수불리스트" };
+  var BOOK_NAME = { journal: "일반분개장", easy: "매입매출장", inventory: "재고 관리" };
   function closeInfo(book) { var c = read(KEYS.closing, {}) || {}; var b = c[book]; return (b && b.date) ? b : { date: "", history: [] }; }
   function closedDate(book) { return closeInfo(book).date || ""; }
   function isClosed(book, date) { var d = closedDate(book); return !!(d && date && String(date) <= d); }
@@ -699,6 +700,8 @@
     // 작업지시서 수정 화면 주소
     woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
     altEditUrl: function (moveId) { return "inventory.html#alt=" + encodeURIComponent(moveId); },
+    // 실사등록 수정 화면 주소
+    countEditUrl: function (countId) { return "inventory.html#count=" + encodeURIComponent(countId); },
     // 품목 등록(easyLedger.items)에서 품목 찾기: { code, group, name } 또는 null
     // 매입매출장·작업지시서·대체입출고는 품목코드만 저장하고, 품목명·품목구분은 이걸로 그때그때 찾아요 (원본은 한 곳)
     findItem: findItem,

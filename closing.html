@@ -135,13 +135,13 @@
         <th class="num">상품매출</th><th class="num">제품매출</th><th class="num">반제품매출</th></tr></thead>
       <tbody id="monthRows"></tbody>
     </table></div>
-    <p class="note">매입매출장의 재고 거래를 읽어서 계산해요. 거래를 고치면 이 표도 바로 바뀌어요. 자세한 입출고는 <a href="inventory.html">재고수불리스트</a>에서 보세요.</p>
+    <p class="note">매입매출장의 재고 거래를 읽어서 계산해요. 거래를 고치면 이 표도 바로 바뀌어요. 자세한 입출고는 <a href="inventory.html">재고 관리</a>에서 보세요.</p>
   </section>
 
   <section class="panel">
     <h2>원가계산 순서 (앞으로 보완할 내용)</h2>
     <div class="todo">
-      1. 재료비 = 기초 재료 재고 + 당기 재료 매입(위 표) − 기말 재료 재고 (재고수불리스트 수량·단가와 연동)<br>
+      1. 재료비 = 기초 재료 재고 + 당기 재료 매입(위 표) − 기말 재료 재고 (재고 관리 수량·단가와 연동)<br>
       2. 노무비·제조경비 집계 (일반분개장에 제조원가 계정을 추가해 연동)<br>
       3. 당기총제조원가 → 기초·기말 재공품 반영 → 당기제품제조원가 (제조원가명세서)<br>
       4. 매출원가 = 기초 재고 + 당기 매입(또는 제조원가) − 기말 재고 (상품·제품)<br>
@@ -339,7 +339,7 @@
         "입력이 끝났는지 확인"],
       ["외상(받을 돈·줄 돈) 정리 확인", '<a href="index.html">매입매출장</a>',
         (recN + payN) ? "정리 안 된 외상이 있어요" : "모두 정리됨"],
-      ["재고 실사 · 기말 재고 확정", '<a href="inventory.html">재고수불리스트</a>', "준비 중 (수량·단가 기능 보완 후)"],
+      ["재고 실사 · 기말 재고 확정", '<a href="inventory.html#count">재고 관리 → 📋 실사등록</a> · <a href="inventory.html#adjust">⚖️ 재고조정</a>', "실사수량 등록 후 차이를 재고조정으로 반영 (단가는 보완 예정)"],
       ["원가계산 · 매출원가 확정", '<a href="#cost">원가계산 탭</a> · <a href="#cost-wo">작업지시서</a>',
         "준비 중"],
       ["결산 정리분개 (감가상각 등)", '<a href="journal.html">일반분개장</a>', "준비 중 (지금은 전표 직접 입력)"],
@@ -545,9 +545,9 @@
     $("woCancel").hidden = true;
     renderWoLines();
   }
-  // ----- 마감 (재고수불리스트 마감일까지의 작업지시서는 고칠 수 없어요 — 생산입고·생산출고 수량이 바뀌지 않도록) -----
+  // ----- 마감 (재고 관리 마감일까지의 작업지시서는 고칠 수 없어요 — 생산입고·생산출고 수량이 바뀌지 않도록) -----
   function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
-  function invClosedMsg() { return "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
+  function invClosedMsg() { return "재고 관리가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
   function editWo(id) {
     var o = wo.orders.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
@@ -671,7 +671,7 @@
           '<td class="num">' + qtyText(l.qty, l.unit) + "</td>" +
           "<td>" + esc(l.note) + "</td>" +
           '<td class="wo-act">' + (li === 0
-            ? (invClosed(w.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (재고수불리스트에서 마감 취소 후 가능)">🔒 마감</span>'
+            ? (invClosed(w.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (재고 관리에서 마감 취소 후 가능)">🔒 마감</span>'
               : '<button class="small" data-wo-edit="' + esc(w.id) + '">수정</button> <button class="small danger" data-wo-del="' + esc(w.id) + '">삭제</button>')
             : "") + "</td></tr>";
       });

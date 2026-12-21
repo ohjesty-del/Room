@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>재고수불리스트 - 사업자 회계</title>
+<title>재고 관리 - 사업자 회계</title>
 <style>
   :root {
     --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
@@ -72,6 +72,11 @@
   .subtabs { display: flex; gap: 6px; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .subtabs button { padding: 6px 14px; font-size: 15px; }
   .subtabs button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  #cntTable input { width: 100%; padding: 6px 8px; }
+  #cntTable input.q { text-align: right; max-width: 130px; }
+  #cntTable tr.counted td { background: #f7fbff; }
+  td.plus { color: var(--red); font-weight: 600; } td.minus { color: var(--blue); font-weight: 600; }
+  .tag.done { background: var(--green-soft); color: var(--green); }
   .agrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 12px; }
   .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
   .alt-msg { font-size: 14px; color: var(--green); margin-right: auto; }
@@ -81,26 +86,28 @@
   #itemTable input, #itemTable select { width: 100%; padding: 6px 8px; box-sizing: border-box; }
   #itemTable tfoot td { background: #f7fbff; border-top: 2px solid #d5e3f0; }
   @media (max-width: 800px) { .cards { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } .agrid { grid-template-columns: 1fr 1fr; } }
-  @media print { .period button, .period .seg, .tabs, .subtabs, .filters, a.edit, #altFormPanel, .noprint { display: none !important; } body { background: #fff; } }
+  @media print { .period button, .period .seg, .tabs, .subtabs, .filters, a.edit, #altFormPanel, #cntFormPanel, #adjAll, .noprint { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>📦 재고수불리스트</h1>
+  <h1>📦 재고 관리</h1>
   <div class="biz" id="bizLabel"></div>
 </header>
 
 <main>
-  <!-- 하위 메뉴 (주소 끝 #alt = 대체입출고, #alt=ID = 그 건 수정, #items = 품목 등록) -->
+  <!-- 하위 메뉴 (주소 끝 #items = 품목 등록, #alt = 대체입출고, #alt=ID = 그 건 수정, #count = 실사등록, #count=ID = 그 실사 수정, #adjust = 재고조정) -->
   <div class="subtabs" id="subtabs">
+    <button data-sub="items">🏷️ 품목 등록</button>
     <button data-sub="list">📦 수불 리스트</button>
     <button data-sub="alt">🔁 대체입출고</button>
-    <button data-sub="items">🏷️ 품목 등록</button>
+    <button data-sub="count">📋 실사등록</button>
+    <button data-sub="adjust">⚖️ 재고조정</button>
   </div>
   <div id="periodBar"></div>
 
-  <!-- 재고수불리스트 > 대체입출고 -->
+  <!-- 재고 관리 > 대체입출고 -->
   <div id="sub-alt" hidden>
     <section class="panel" id="altFormPanel">
       <h2 id="altFormTitle">대체입출고 입력</h2>
@@ -138,7 +145,72 @@
     </section>
   </div>
 
-  <!-- 재고수불리스트 > 품목 등록: 등록된 품목 리스트 + 맨 아래 빈 줄에서 새 품목 등록 -->
+  <!-- 재고 관리 > 실사등록: 실사일 기준 장부수량 옆에 실제로 센 수량을 적어 저장 -->
+  <div id="sub-count" hidden>
+    <section class="panel" id="cntFormPanel">
+      <h2 id="cntFormTitle">실사 등록</h2>
+      <div class="agrid">
+        <div><label>채번코드</label><div class="codebox" id="cntCode">저장하면 자동</div></div>
+        <div><label for="cntDate">실사일</label><input type="date" id="cntDate"></div>
+        <div><label for="cntGroup">품목구분</label><select id="cntGroup"><option value="">전체</option><option>원재료</option><option>부재료</option><option>상품</option><option>제품</option><option>반제품</option></select></div>
+        <div><label for="cntSearch">품목코드·품목명 검색</label><input type="text" id="cntSearch" placeholder="예: RM, 딸기"></div>
+      </div>
+      <div class="table-wrap" style="margin-top:12px">
+        <table id="cntTable">
+          <thead><tr><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="num">장부수량</th><th class="num" style="width:140px">실사수량</th><th class="num">차이</th><th>비고</th></tr></thead>
+          <tbody id="cntLines"></tbody>
+        </table>
+      </div>
+      <div class="form-actions">
+        <span class="alt-msg" id="cntMsg"></span>
+        <button id="cntCancel" hidden>수정 취소</button>
+        <button class="primary" id="cntSave">+ 저장</button>
+      </div>
+      <p class="note">🏷️ 품목 등록에 있는 품목이 모두 나와요. 실제로 센 품목만 <b>실사수량</b>에 적으면 되고(0도 적을 수 있어요), 비운 품목은 저장하지 않아요.<br>
+        <b>장부수량</b> = 실사일까지(그날 포함) 수불 리스트의 입고 − 출고 합계예요. <b>차이</b> = 실사수량 − 장부수량 (＋ 남음 / − 모자람).<br>
+        채번코드는 <b>실사-연도-월-순번</b>(예: 실사-2026-12-001)으로 실사일 기준 달마다 001번부터 붙어요. 차이는 <b>⚖️ 재고조정</b>에서 장부에 반영해요.</p>
+    </section>
+    <section class="panel">
+      <h2 id="cntListTitle">실사 리스트</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>채번코드</th><th>실사일</th><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="num">장부수량</th><th class="num">실사수량</th><th class="num">차이</th><th>재고조정</th><th>비고</th><th class="noprint"></th></tr></thead>
+          <tbody id="cntRows"></tbody>
+        </table>
+      </div>
+      <p class="note">장부수량은 이 실사로 만든 재고조정을 빼고 계산한 값(조정 전)이에요.</p>
+    </section>
+  </div>
+
+  <!-- 재고 관리 > 재고조정: 실사 차이를 대체입출고(대체유형 '재고조정')로 장부에 반영 -->
+  <div id="sub-adjust" hidden>
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <h2 id="adjTitle" style="margin:0">조정할 실사 차이</h2>
+        <button class="primary" id="adjAll">모두 조정 반영</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>실사 채번코드</th><th>실사일</th><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="num">장부수량</th><th class="num">실사수량</th><th class="num">차이</th><th class="num">조정한 수량</th><th class="num">남은 차이</th><th class="noprint"></th></tr></thead>
+          <tbody id="adjRows"></tbody>
+        </table>
+      </div>
+      <div class="form-actions" style="justify-content:flex-start"><span class="alt-msg" id="adjMsg"></span></div>
+      <p class="note"><b>조정 반영</b>을 누르면 남은 차이만큼 <b>대체입출고</b>(대체유형 <b>재고조정</b>, 일자 = 실사일)가 만들어져요. 차이가 ＋면 대체입고, −면 대체출고예요. 그러면 수불 리스트의 장부수량이 실사수량과 같아져요.</p>
+    </section>
+    <section class="panel">
+      <h2 id="adjListTitle">재고조정 내역</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>채번코드</th><th>일자</th><th>입/출고</th><th>품목코드</th><th>품목구분</th><th>품목명</th><th class="num">수량</th><th>근거 실사</th><th>비고</th><th class="noprint"></th></tr></thead>
+          <tbody id="adjHist"></tbody>
+        </table>
+      </div>
+      <p class="note">대체입출고 중 대체유형이 <b>재고조정</b>인 건이에요 (🔁 대체입출고에서 직접 넣은 재고조정도 함께 나와요). 지우면 그 실사의 차이가 다시 "조정할 차이"로 돌아와요.</p>
+    </section>
+  </div>
+
+  <!-- 재고 관리 > 품목 등록: 등록된 품목 리스트 + 맨 아래 빈 줄에서 새 품목 등록 -->
   <div id="sub-items" hidden>
     <section class="panel">
       <h2>품목 등록</h2>
@@ -162,7 +234,7 @@
     </section>
   </div>
 
-  <!-- 재고수불리스트 > 수불 리스트 -->
+  <!-- 재고 관리 > 수불 리스트 -->
   <div id="sub-list">
   <section class="panel">
     <h2 id="listTitle">수불 내역</h2>
@@ -270,7 +342,12 @@
   var orders = [];
   var alt = { seq: {}, moves: [] };   // 대체입출고 원본 (easyLedger.altMoves)
   var items = [];                     // 품목코드 원본 (easyLedger.items)
+  var cnt = { seq: {}, counts: [] };  // 실사등록 원본 (easyLedger.stockCounts)
   function reload() {
+    var sc = LedgerSync.read(LedgerSync.KEYS.stockCounts, null);
+    cnt = (sc && Array.isArray(sc.counts)) ? sc : { seq: {}, counts: [] };
+    if (!cnt.seq || typeof cnt.seq !== "object") cnt.seq = {};
+    cnt.counts.forEach(function (c) { if (!Array.isArray(c.lines)) c.lines = []; var n = cntSeq(c), k = String(c.date).slice(0, 7); if (n && (cnt.seq[k] || 0) < n) cnt.seq[k] = n; });
     var it = LedgerSync.read(LedgerSync.KEYS.items, null);
     items = (it && Array.isArray(it.items)) ? it.items : [];
     var a = LedgerSync.read(LedgerSync.KEYS.altMoves, null);
@@ -301,8 +378,9 @@
   function periodText() { return bar.text(); }
 
   // ---------- 수불 행 만들기 (원본에서 그때그때 계산) ----------
-  function moves() {
-    var r = range(), out = [];
+  // rr = { from, to } (생략하면 기간 막대의 기간)
+  function moves(rr) {
+    var r = rr || range(), out = [];
     function inR(d) { return d && d >= r.from && d <= r.to; }
     function push(m) { m.qty = +m.qty || 0; out.push(m); }
 
@@ -339,7 +417,7 @@
       var it = altItem(m);
       push({ date: m.date, ref: m.code || "", src: "대체입출고", type: m.dir === "out" ? "altout" : "altin",
         group: it.group, name: it.name, qty: m.qty, unit: m.unit || "", amount: null,
-        who: [m.altType, m.itemCode ? "품목코드 " + m.itemCode : "", m.note].filter(Boolean).join(" · "), href: LedgerSync.altEditUrl(m.id) });
+        who: [m.altType, m.itemCode ? "품목코드 " + m.itemCode : "", m.note].filter(Boolean).join(" · "), href: LedgerSync.altEditUrl(m.id), countId: m.countId || "" });
     });
 
     out.sort(function (a, b) {
@@ -413,6 +491,8 @@
     }
 
     renderSummary(all);
+    renderCount();
+    renderAdjust();
   }
 
   // 품목별 집계 (품목구분 + 품목명 + 단위가 같으면 한 품목)
@@ -504,10 +584,10 @@
     $("altSave").textContent = "+ 저장"; $("altCancel").hidden = true;
   }
   // ---------- 마감 (ledger-sync.js 공통) ----------
-  // 재고수불리스트 마감일까지(그날 포함)의 대체입출고는 추가·수정·삭제할 수 없어요.
+  // 재고 관리 마감일까지(그날 포함)의 대체입출고는 추가·수정·삭제할 수 없어요.
   // (매입매출장 거래일·작업지시서 지시일도 같은 마감일로 잠겨요 — 그날까지의 수불 수량이 바뀌지 않도록)
   function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
-  function invClosedMsg() { return "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
+  function invClosedMsg() { return "재고 관리가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
   function editAlt(id) {
     var m = alt.moves.filter(function (x) { return x.id === id; })[0];
     if (!m) return false;
@@ -534,6 +614,8 @@
     if ((oldM && invClosed(oldM.date)) || invClosed(date)) { altMsg(invClosedMsg() + " " + (oldM && invClosed(oldM.date) ? "이 건은 고칠 수 없어요." : date + "에는 저장할 수 없어요."), true); return; }
     // 품목구분·품목명은 저장하지 않아요 (품목 등록이 원본)
     var m = { id: altEditId || newId(), date: date, dir: $("altDir").value, altType: $("altType").value, itemCode: code, qty: qty, note: $("altNote").value.trim() };
+    // 실사에서 만든 재고조정이면 근거 실사를 그대로 둬요 (품목코드·대체유형을 바꾸면 연결을 끊어요)
+    if (oldM && oldM.countId && oldM.itemCode === code && m.altType === "재고조정") m.countId = oldM.countId;
     var msg;
     if (altEditId) {
       var idx = -1;
@@ -553,15 +635,16 @@
     altMsg(msg);
     render();
   }
-  function deleteAlt(id) {
+  function deleteAlt(id, msgFn) {
     var m = alt.moves.filter(function (x) { return x.id === id; })[0];
     if (!m) return;
-    if (invClosed(m.date)) { altMsg(invClosedMsg() + " " + m.code + "는 지울 수 없어요.", true); return; }
+    var say = msgFn || altMsg;
+    if (invClosed(m.date)) { say(invClosedMsg() + " " + m.code + "는 지울 수 없어요.", true); return; }
     if (!confirm(m.code + " " + altItem(m).name + " 건을 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
     alt.moves = alt.moves.filter(function (x) { return x.id !== id; });
     if (!saveAlt()) { reload(); return; }
     if (altEditId === id) resetAltForm();
-    altMsg("지웠어요 · " + m.code);
+    say("지웠어요 · " + m.code);
     render();
   }
   function byAltCode(a, b) {
@@ -644,6 +727,7 @@
     // 대체입출고·매입매출장·작업지시서 어디서든 쓰는 코드는 지울 수 없어요 (그 거래의 품목명을 찾을 수 없게 되므로)
     var where = null;
     alt.moves.some(function (m) { if (m.itemCode === x.code) { where = "대체입출고 " + m.code; return true; } });
+    if (!where) cnt.counts.some(function (c) { if (c.lines.some(function (l) { return l.itemCode === x.code; })) { where = "실사 " + c.code; return true; } });
     if (!where) easy.entries.some(function (e) { if (e.itemCode === x.code) { where = "매입매출장 " + (e.code || ""); return true; } });
     if (!where) orders.some(function (o) {
       if (o.pcode === x.code || (o.lines || []).some(function (l) { return l.code === x.code; })) { where = "작업지시서 " + (o.code || ""); return true; }
@@ -695,7 +779,261 @@
     if (dl) deleteAlt(dl.dataset.altDel);
   });
 
-  // ---------- 하위 메뉴 (수불 리스트 / 대체입출고) ----------
+  // ---------- 실사등록 (원본: easyLedger.stockCounts) ----------
+  // 1건 = 실사일 하나 + 품목 여러 줄 { itemCode, qty(실사수량), note }. 품목구분·품목명은 품목 등록에서 찾아요.
+  function cntSeq(c) {
+    var x = /^실사-(\d{4}-\d{2})-(\d+)$/.exec(c.code || "");
+    return (x && x[1] === String(c.date).slice(0, 7)) ? parseInt(x[2], 10) : 0;
+  }
+  function cntNextCode(date) {
+    var k = String(date).slice(0, 7);
+    cnt.seq[k] = (cnt.seq[k] || 0) + 1;
+    var s = String(cnt.seq[k]);
+    while (s.length < 3) s = "0" + s;
+    return "실사-" + k + "-" + s;
+  }
+  function saveCounts() {
+    try { localStorage.setItem(LedgerSync.KEYS.stockCounts, JSON.stringify(cnt)); }
+    catch (e) { cntMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
+    LedgerSync.markSeen();
+    return true;
+  }
+  function cntMsg(t, err) { $("cntMsg").textContent = t || ""; $("cntMsg").className = "alt-msg" + (err ? " err" : ""); }
+  function adjMsg(t, err) { $("adjMsg").textContent = t || ""; $("adjMsg").className = "alt-msg" + (err ? " err" : ""); }
+  function r3(n) { return Math.round(n * 1000) / 1000; }
+  function itemOf(code) { return itemByCode(code) || { group: "", name: "(미등록 " + code + ")" }; }
+
+  // 장부수량: date까지(그날 포함) 수불 입고 − 출고 (품목구분+품목명 기준 = 품목별 집계와 같은 기준)
+  // exceptCount = 그 실사로 만든 재고조정은 빼고 (조정 전 장부수량)
+  var bookCache = {};
+  function bookMap(date, exceptCount) {
+    var key = date + "|" + (exceptCount || "");
+    if (bookCache[key]) return bookCache[key];
+    var map = {};
+    moves({ from: "0000-00-00", to: date }).forEach(function (m) {
+      if (!m.qty || (exceptCount && m.countId === exceptCount)) return;
+      var k = m.group + "|" + m.name;
+      map[k] = r3((map[k] || 0) + (TYPE_BY[m.type].dir === "in" ? m.qty : -m.qty));
+    });
+    return (bookCache[key] = map);
+  }
+  function bookQty(date, code, exceptCount) {
+    var it = itemByCode(code);
+    return it ? (bookMap(date, exceptCount)[it.group + "|" + it.name] || 0) : 0;
+  }
+  // 실사 한 줄의 차이·조정 상태
+  function lineInfo(c, l) {
+    var before = bookQty(c.date, l.itemCode, c.id), diff = r3(l.qty - before), adj = 0;
+    alt.moves.forEach(function (m) { if (m.countId === c.id && m.itemCode === l.itemCode) adj += m.dir === "out" ? -m.qty : m.qty; });
+    adj = r3(adj);
+    return { before: before, diff: diff, adj: adj, left: r3(diff - adj) };
+  }
+  function linkedAdj(c) { return alt.moves.filter(function (m) { return m.countId === c.id; }); }
+  function signed(n) { return (n > 0 ? "+" : "") + fmtQty(n); }
+  function diffCell(n) { return '<td class="num' + (n > 0 ? " plus" : n < 0 ? " minus" : " zero") + '">' + signed(n) + "</td>"; }
+
+  var cntEditId = null, cntDraft = {}; // 입력 중인 실사수량 { 품목코드: { qty: "문자", note } }
+  function resetCountForm() {
+    cntEditId = null; cntDraft = {};
+    $("cntDate").value = todayStr();
+    $("cntCode").textContent = "저장하면 자동";
+    $("cntFormTitle").textContent = "실사 등록";
+    $("cntSave").textContent = "+ 저장"; $("cntCancel").hidden = true;
+  }
+  function editCount(id) {
+    var c = cnt.counts.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (invClosed(c.date)) { cntMsg(invClosedMsg() + " " + c.code + "는 고칠 수 없어요.", true); return; }
+    cntEditId = id; cntDraft = {};
+    c.lines.forEach(function (l) { cntDraft[l.itemCode] = { qty: fmtQty(l.qty), note: l.note || "" }; });
+    $("cntDate").value = c.date;
+    $("cntCode").textContent = c.code;
+    $("cntFormTitle").textContent = "실사 수정 · " + c.code;
+    $("cntSave").textContent = "수정 저장"; $("cntCancel").hidden = false;
+    cntMsg("");
+    $("cntGroup").value = ""; $("cntSearch").value = "";
+    renderCount();
+    $("cntFormPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function parseCount(v) { // 실사수량: 비우면 null, 숫자가 아니면 NaN
+    v = String(v == null ? "" : v).replace(/,/g, "").trim();
+    if (v === "") return null;
+    return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : NaN;
+  }
+  function renderCountLines() {
+    var date = $("cntDate").value || todayStr(), g = $("cntGroup").value, q = $("cntSearch").value.trim().toLowerCase();
+    var oldC = cntEditId ? cnt.counts.filter(function (x) { return x.id === cntEditId; })[0] : null;
+    var list = items.filter(function (x) { return (!g || x.group === g) && (!q || (x.code + " " + x.name).toLowerCase().indexOf(q) >= 0); })
+      .sort(function (a, b) { var ga = GROUPS.indexOf(a.group), gb = GROUPS.indexOf(b.group); return ga !== gb ? ga - gb : a.code < b.code ? -1 : 1; });
+    $("cntLines").innerHTML = list.length ? list.map(function (x) {
+      var d = cntDraft[x.code] || { qty: "", note: "" }, book = bookQty(date, x.code, oldC ? oldC.id : null), n = parseCount(d.qty);
+      return '<tr data-code="' + esc(x.code) + '"' + (n != null ? ' class="counted"' : "") + '><td class="code">' + esc(x.code) + "</td><td>" + esc(x.group) + "</td><td>" + esc(x.name) + "</td>" +
+        '<td class="num" data-book="' + book + '">' + fmtQty(book) + "</td>" +
+        '<td class="num"><input class="q" data-f="qty" inputmode="decimal" placeholder="센 수량" value="' + esc(d.qty) + '"></td>' +
+        (n == null || isNaN(n) ? '<td class="num zero">' + (isNaN(n) ? "숫자 확인" : "") + "</td>" : diffCell(r3(n - book))) +
+        '<td><input data-f="note" placeholder="예: 파손 2개" value="' + esc(d.note) + '"></td></tr>';
+    }).join("") : '<tr><td colspan="7" class="empty">' + (items.length ? "조건에 맞는 품목이 없어요." : '등록된 품목이 없어요. <a href="#items">🏷️ 품목 등록</a>에서 먼저 등록하세요.') + "</td></tr>";
+  }
+  $("cntLines").addEventListener("input", function (e) {
+    var tr = e.target.closest("tr[data-code]"); if (!tr) return;
+    var code = tr.dataset.code, d = cntDraft[code] || (cntDraft[code] = { qty: "", note: "" });
+    d[e.target.dataset.f] = e.target.value;
+    if (e.target.dataset.f === "qty") { // 차이 칸만 바로 고쳐요 (입력 중인 칸은 그대로)
+      var n = parseCount(d.qty), book = +tr.children[3].dataset.book, cell = tr.children[5];
+      var tmp = document.createElement("tbody");
+      tmp.innerHTML = "<tr>" + (n == null || isNaN(n) ? '<td class="num zero">' + (isNaN(n) ? "숫자 확인" : "") + "</td>" : diffCell(r3(n - book))) + "</tr>";
+      tr.replaceChild(tmp.firstChild.firstChild, cell);
+      tr.classList.toggle("counted", n != null);
+    }
+  });
+  ["cntDate", "cntGroup"].forEach(function (id) { $(id).addEventListener("change", renderCountLines); });
+  $("cntSearch").addEventListener("input", renderCountLines);
+
+  function saveCountForm() {
+    var date = $("cntDate").value;
+    if (!date) { cntMsg("실사일을 넣어 주세요.", true); $("cntDate").focus(); return; }
+    var lines = [], bad = [];
+    Object.keys(cntDraft).forEach(function (code) {
+      var d = cntDraft[code], n = parseCount(d.qty);
+      if (n == null) return;
+      if (isNaN(n)) { bad.push(code); return; }
+      if (!itemByCode(code)) return;  // 그 사이 지워진 품목
+      lines.push({ itemCode: code, qty: n, note: String(d.note || "").trim() });
+    });
+    if (bad.length) { cntMsg("실사수량은 0 이상의 숫자로 적어 주세요: " + bad.join(", "), true); return; }
+    if (!lines.length) { cntMsg("실사수량을 한 품목 이상 적어 주세요.", true); return; }
+    lines.sort(function (a, b) { return a.itemCode < b.itemCode ? -1 : 1; });
+    var oldC = cntEditId ? cnt.counts.filter(function (x) { return x.id === cntEditId; })[0] : null;
+    if ((oldC && invClosed(oldC.date)) || invClosed(date)) { cntMsg(invClosedMsg() + " " + (oldC && invClosed(oldC.date) ? "이 실사는 고칠 수 없어요." : date + "에는 저장할 수 없어요."), true); return; }
+    if (oldC && oldC.date !== date && linkedAdj(oldC).length) { cntMsg("이 실사로 만든 재고조정이 있어서 실사일을 바꿀 수 없어요. ⚖️ 재고조정에서 그 내역을 먼저 지우세요.", true); return; }
+    var c = { id: cntEditId || newId(), date: date, lines: lines }, msg;
+    if (cntEditId) {
+      var idx = -1;
+      cnt.counts.forEach(function (x, k) { if (x.id === cntEditId) idx = k; });
+      if (idx < 0) { cntMsg("이 실사는 다른 화면에서 지워져서 저장하지 못했어요.", true); resetCountForm(); renderCount(); return; }
+      c.code = cnt.counts[idx].code;
+      if (!cntSeq(c)) c.code = cntNextCode(date);
+      cnt.counts[idx] = c;
+      msg = "수정했어요 · " + c.code;
+    } else {
+      c.code = cntNextCode(date);
+      cnt.counts.push(c);
+      msg = "저장했어요 · " + c.code + " (" + lines.length + "개 품목) — 차이는 ⚖️ 재고조정에서 반영하세요";
+    }
+    if (!saveCounts()) { reload(); return; }
+    resetCountForm();
+    cntMsg(msg);
+    render();
+  }
+  function deleteCount(id) {
+    var c = cnt.counts.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (invClosed(c.date)) { cntMsg(invClosedMsg() + " " + c.code + "는 지울 수 없어요.", true); return; }
+    var linked = linkedAdj(c);
+    if (linked.length) { cntMsg(c.code + "로 만든 재고조정(" + linked.map(function (m) { return m.code; }).join(", ") + ")이 있어서 지울 수 없어요. ⚖️ 재고조정에서 먼저 지우세요.", true); return; }
+    if (!confirm(c.code + " 실사를 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
+    cnt.counts = cnt.counts.filter(function (x) { return x.id !== id; });
+    if (!saveCounts()) { reload(); return; }
+    if (cntEditId === id) resetCountForm();
+    cntMsg("지웠어요 · " + c.code);
+    render();
+  }
+  function byCode(a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.code < b.code ? -1 : 1); }
+  function countsInRange() { var r = range(); return cnt.counts.filter(function (c) { return c.date >= r.from && c.date <= r.to; }).sort(byCode); }
+  function renderCount() {
+    bookCache = {};
+    renderCountLines();
+    $("cntListTitle").textContent = "실사 리스트 · " + periodText();
+    var rows = [];
+    countsInRange().forEach(function (c) {
+      var locked = invClosed(c.date);
+      c.lines.forEach(function (l, i) {
+        var it = itemOf(l.itemCode), f = lineInfo(c, l);
+        rows.push("<tr" + (c.id === cntEditId ? ' class="editing"' : "") + '><td class="code">' + esc(c.code) + "</td><td>" + esc(c.date) + '</td><td class="code">' + esc(l.itemCode) + "</td><td>" + esc(it.group) + "</td><td>" + esc(it.name) + "</td>" +
+          '<td class="num">' + fmtQty(f.before) + '</td><td class="num">' + fmtQty(l.qty) + "</td>" + diffCell(f.diff) +
+          "<td>" + (!f.diff ? '<span class="tag done">차이 없음</span>' : !f.left ? '<span class="tag done">조정 완료</span>' : '<a class="edit" href="#adjust">조정 필요 ' + signed(f.left) + "</a>") + "</td>" +
+          "<td>" + esc(l.note) + '</td><td class="noprint">' + (i ? "" : locked ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (마감 취소 후 가능)">🔒 마감</span>' :
+            '<button class="small" data-cnt-edit="' + c.id + '">수정</button> <button class="small danger" data-cnt-del="' + c.id + '">삭제</button>') + "</td></tr>");
+      });
+    });
+    $("cntRows").innerHTML = rows.length ? rows.join("") : '<tr><td colspan="11" class="empty">' + periodText() + "에는 실사가 없어요.</td></tr>";
+  }
+  $("cntSave").addEventListener("click", saveCountForm);
+  $("cntCancel").addEventListener("click", function () { resetCountForm(); cntMsg(""); renderCount(); });
+  $("cntRows").addEventListener("click", function (e) {
+    var ed = e.target.closest("[data-cnt-edit]"), dl = e.target.closest("[data-cnt-del]");
+    if (ed) editCount(ed.dataset.cntEdit);
+    if (dl) deleteCount(dl.dataset.cntDel);
+  });
+
+  // ---------- 재고조정: 실사 차이 → 대체입출고(대체유형 '재고조정', countId = 근거 실사) ----------
+  function pendingLines() { // 기간 안 실사 중 차이가 있는 줄
+    var out = [];
+    countsInRange().forEach(function (c) { c.lines.forEach(function (l) { var f = lineInfo(c, l); if (f.diff || f.adj) out.push({ c: c, l: l, f: f }); }); });
+    return out;
+  }
+  function makeAdj(c, l, left) {
+    return { id: newId(), code: altNextCode(c.date), date: c.date, dir: left > 0 ? "in" : "out", altType: "재고조정", itemCode: l.itemCode,
+      qty: Math.abs(left), note: "실사 차이", countId: c.id };
+  }
+  function adjust(list) { // list = [{ c, l }]
+    reload(); bookCache = {};
+    var made = [], skipped = 0;
+    list.forEach(function (x) {
+      var c = cnt.counts.filter(function (k) { return k.id === x.c.id; })[0];
+      var l = c && c.lines.filter(function (k) { return k.itemCode === x.l.itemCode; })[0];
+      if (!l) return;
+      if (invClosed(c.date)) { skipped++; return; }
+      var f = lineInfo(c, l);
+      if (!f.left) return;
+      var m = makeAdj(c, l, f.left);
+      alt.moves.push(m); made.push(m.code);
+    });
+    if (!made.length) { adjMsg(skipped ? invClosedMsg() + " 조정할 수 없어요." : "조정할 차이가 없어요.", !!skipped); render(); return; }
+    if (!saveAlt()) { reload(); adjMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return; }
+    adjMsg("재고조정 " + made.length + "건을 만들었어요 · " + made.join(", ") + (skipped ? " (마감된 " + skipped + "건 제외)" : ""));
+    render();
+  }
+  function renderAdjust() {
+    var r = range(), list = pendingLines(), left = 0;
+    $("adjTitle").textContent = "조정할 실사 차이 · " + periodText();
+    $("adjRows").innerHTML = list.length ? list.map(function (x, i) {
+      var it = itemOf(x.l.itemCode), locked = invClosed(x.c.date);
+      if (x.f.left && !locked) left++;
+      return '<tr><td class="code"><a class="edit" href="#count=' + encodeURIComponent(x.c.id) + '">' + esc(x.c.code) + "</a></td><td>" + esc(x.c.date) + '</td><td class="code">' + esc(x.l.itemCode) + "</td><td>" + esc(it.group) + "</td><td>" + esc(it.name) + "</td>" +
+        '<td class="num">' + fmtQty(x.f.before) + '</td><td class="num">' + fmtQty(x.l.qty) + "</td>" + diffCell(x.f.diff) + '<td class="num">' + (x.f.adj ? signed(x.f.adj) : "") + "</td>" + diffCell(x.f.left) +
+        '<td class="noprint">' + (!x.f.left ? '<span class="tag done">조정 완료</span>' : locked ? '<span title="' + invClosedMsg() + ' 조정할 수 없어요">🔒 마감</span>' :
+          '<button class="small primary" data-adj="' + i + '">조정 반영</button>') + "</td></tr>";
+    }).join("") : '<tr><td colspan="11" class="empty">' + periodText() + "에는 장부와 차이 나는 실사가 없어요. 📋 실사등록에서 실사수량을 넣으면 여기 나와요.</td></tr>";
+    $("adjAll").hidden = left < 2;
+    $("adjRows")._list = list;
+    $("adjListTitle").textContent = "재고조정 내역 · " + periodText();
+    var hist = alt.moves.filter(function (m) { return m.altType === "재고조정" && m.date >= r.from && m.date <= r.to; }).sort(byAltCode);
+    $("adjHist").innerHTML = hist.length ? hist.map(function (m) {
+      var isIn = m.dir !== "out", it = altItem(m), c = m.countId ? cnt.counts.filter(function (k) { return k.id === m.countId; })[0] : null;
+      return '<tr><td class="code">' + esc(m.code) + "</td><td>" + esc(m.date) + '</td><td><span class="tag ' + (isIn ? "altin" : "altout") + '">' + (isIn ? "대체입고" : "대체출고") + "</span></td>" +
+        '<td class="code">' + esc(m.itemCode) + "</td><td>" + esc(it.group) + "</td><td>" + esc(it.name) + "</td>" +
+        '<td class="num ' + (isIn ? "in" : "out") + '">' + fmtQty(m.qty) + "</td>" +
+        "<td>" + (c ? '<a class="edit" href="#count=' + encodeURIComponent(c.id) + '">' + esc(c.code) + "</a>" : m.countId ? "(지워진 실사)" : "직접 입력") + "</td><td>" + esc(m.note) + "</td>" +
+        '<td class="noprint">' + (invClosed(m.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (마감 취소 후 가능)">🔒 마감</span>' :
+          '<a class="edit" href="' + esc(LedgerSync.altEditUrl(m.id)) + '">수정</a> <button class="small danger" data-adj-del="' + m.id + '">삭제</button>') + "</td></tr>";
+    }).join("") : '<tr><td colspan="10" class="empty">' + periodText() + "에는 재고조정이 없어요.</td></tr>";
+  }
+  $("adjRows").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-adj]"); if (!b) return;
+    var x = $("adjRows")._list[+b.dataset.adj]; if (x) adjust([x]);
+  });
+  $("adjAll").addEventListener("click", function () {
+    var list = ($("adjRows")._list || []).filter(function (x) { return x.f.left && !invClosed(x.c.date); });
+    if (!list.length) return;
+    if (!confirm("남은 차이가 있는 " + list.length + "개 줄을 모두 재고조정(대체입출고)으로 반영할까요?")) return;
+    adjust(list);
+  });
+  $("adjHist").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-adj-del]"); if (b) deleteAlt(b.dataset.adjDel, adjMsg);
+  });
+
+  // ---------- 하위 메뉴 (품목 등록 / 수불 리스트 / 대체입출고 / 실사등록 / 재고조정) ----------
   var sub = "list";
   function showSub(s) {
     sub = s;
@@ -703,8 +1041,10 @@
     $("sub-list").hidden = sub !== "list";
     $("sub-alt").hidden = sub !== "alt";
     $("sub-items").hidden = sub !== "items";
+    $("sub-count").hidden = sub !== "count";
+    $("sub-adjust").hidden = sub !== "adjust";
     $("periodBar").hidden = sub === "items";   // 품목 등록은 기간과 상관없어요
-    history.replaceState(null, "", sub === "alt" ? "#alt" : sub === "items" ? "#items" : location.pathname + location.search);
+    history.replaceState(null, "", sub === "list" ? location.pathname + location.search : "#" + sub);
   }
   $("subtabs").addEventListener("click", function (e) {
     var bt = e.target.closest("button[data-sub]");
@@ -718,7 +1058,12 @@
       showSub("alt");
       var m = alt.moves.filter(function (x) { return x.id === id; })[0];
       if (m) { bar.set({ mode: "month", year: +m.date.slice(0, 4), month: +m.date.slice(5, 7) }); editAlt(id); }
-    } else showSub(h === "#alt" ? "alt" : h === "#items" ? "items" : "list");
+    } else if (h.indexOf("#count=") === 0) {
+      var cid = decodeURIComponent(h.slice(7));
+      showSub("count");
+      var c = cnt.counts.filter(function (x) { return x.id === cid; })[0];
+      if (c) { bar.set({ mode: "month", year: +c.date.slice(0, 4), month: +c.date.slice(5, 7) }); editCount(cid); }
+    } else showSub({ "#alt": "alt", "#items": "items", "#count": "count", "#adjust": "adjust" }[h] || "list");
   }
   window.addEventListener("hashchange", fromHash);
 
@@ -735,15 +1080,18 @@
 
   // ---------- 마감 버튼 (ledger-sync.js 공통, 공통 메뉴 오른쪽) ----------
   LedgerSync.closingTools({ book: "inventory",
-    note: "재고 마감은 그날까지의 수불 수량을 고정해요: 대체입출고뿐 아니라 매입매출장 거래(거래일 기준)와 작업지시서(지시일 기준)도 그날까지는 고칠 수 없어요. 품목 등록(품목명 고치기)은 마감과 상관없어요.",
-    onChange: function () { if (altEditId) { var m = alt.moves.filter(function (x) { return x.id === altEditId; })[0]; if (m && invClosed(m.date)) resetAltForm(); } render(); } });
+    note: "재고 마감은 그날까지의 수불 수량을 고정해요: 대체입출고·실사등록뿐 아니라 매입매출장 거래(거래일 기준)와 작업지시서(지시일 기준)도 그날까지는 고칠 수 없어요. 품목 등록(품목명 고치기)은 마감과 상관없어요.",
+    onChange: function () {
+      if (altEditId) { var m = alt.moves.filter(function (x) { return x.id === altEditId; })[0]; if (m && invClosed(m.date)) resetAltForm(); }
+      if (cntEditId) { var c = cnt.counts.filter(function (x) { return x.id === cntEditId; })[0]; if (c && invClosed(c.date)) resetCountForm(); }
+      render(); } });
 
   // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
   // 품목은 easyLedger.items, 대체입출고는 easyLedger.altMoves에 추가돼요. 수불 리스트는 계산 결과라 올리지 않아요.
   var GROUPS_ALL = ["원재료", "부재료", "상품", "제품", "반제품"];
   LedgerSync.excelTools({
-    file: "재고수불리스트",
-    notice: "수불 리스트는 매입매출장·작업지시서·대체입출고에서 계산되므로 품목과 대체입출고만 올려요. 대체입출고 채번코드(대체-연-월-순번)는 자동으로 붙어요.",
+    file: "재고 관리",
+    notice: "수불 리스트는 매입매출장·작업지시서·대체입출고에서 계산되므로 품목·대체입출고·실사만 올려요. 채번코드(대체-연-월-순번, 실사-연-월-순번)는 자동으로 붙어요. 재고조정은 대체입출고 시트에 대체유형 '재고조정'으로 적거나, 실사를 올린 뒤 ⚖️ 재고조정에서 반영하세요.",
     sheets: [{
       name: "품목", note: "🏷️ 품목 등록 — 한 줄 = 품목코드 하나 (같은 파일의 대체입출고에서 바로 쓸 수 있어요)",
       cols: [
@@ -763,6 +1111,16 @@
         { h: "비고", note: "자유롭게", ex: "거래처 견본", w: 24 }
       ],
       examples: [["2026-12-05", "대체출고", "샘플출고", "FG-001", 5, "거래처 견본"], ["2026-12-31", "대체입고", "재고조정", "RM-001", 2, "실사 차이"]]
+    }, {
+      name: "실사", note: "📋 실사등록 — 한 줄 = 품목 하나. 실사묶음(비우면 실사일)이 같은 줄은 한 건의 실사로 묶여요",
+      cols: [
+        { h: "실사묶음", note: "같은 실사로 묶을 표시 (예: 1, 2). 비우면 실사일이 같은 줄끼리 묶어요", ex: "1", w: 9 },
+        { h: "실사일", req: true, text: true, note: "재고를 실제로 센 날 (채번 기준). 장부수량은 이날까지 합계", ex: "2026-12-31", w: 12 },
+        { h: "품목코드", req: true, text: true, note: "🏷️ 품목 등록에 있는 코드 (같은 파일 '품목' 시트에서 새로 등록하는 코드도 돼요). 한 실사 안에서 한 번만", ex: "RM-001", w: 12 },
+        { h: "실사수량", req: true, note: "실제로 센 수량, 0 이상의 숫자", ex: 98, w: 9 },
+        { h: "비고", note: "자유롭게", ex: "파손 2개", w: 24 }
+      ],
+      examples: [["1", "2026-12-31", "RM-001", 98, "파손 2개"], ["1", "2026-12-31", "FG-001", 40, ""]]
     }],
     refs: function () {
       return [{ name: "품목목록", head: ["품목코드", "품목구분", "품목명"], widths: [14, 10, 24],
@@ -797,9 +1155,27 @@
         if (date && invClosed(date)) errors.push(at + invClosedMsg() + " " + date + " 건은 올릴 수 없어요");
         if (errors.length === n) newMoves.push({ id: newId(), date: date, dir: dir, altType: type, itemCode: code, qty: qty, note: X.str(r["비고"]) });
       });
+      var groups = {}, gkeys = [];
+      (book.rows("실사") || []).forEach(function (r) {
+        var at = "[실사] " + r._row + "행: ", n = errors.length;
+        var date = X.date(r["실사일"]);
+        if (!date) errors.push(at + (date === "" ? "실사일을 적어 주세요" : "실사일을 날짜로 읽을 수 없어요"));
+        var code = X.str(r["품목코드"]);
+        if (!code) errors.push(at + "품목코드를 적어 주세요");
+        else if (!itemByCode(code) && !seen[code]) errors.push(at + "품목코드 " + code + "는 등록되지 않았어요");
+        var qty = X.num(r["실사수량"]);
+        if (qty == null || isNaN(qty) || qty < 0) errors.push(at + "실사수량을 0 이상의 숫자로 적어 주세요");
+        if (date && invClosed(date)) errors.push(at + invClosedMsg() + " " + date + " 실사는 올릴 수 없어요");
+        if (errors.length !== n) return;
+        var gk = (X.str(r["실사묶음"]) || "") + "|" + date;
+        if (!groups[gk]) { groups[gk] = { id: newId(), date: date, lines: [] }; gkeys.push(gk); }
+        if (groups[gk].lines.some(function (l) { return l.itemCode === code; })) { errors.push(at + "같은 실사에 품목코드 " + code + "가 두 번 있어요"); return; }
+        groups[gk].lines.push({ itemCode: code, qty: qty, note: X.str(r["비고"]) });
+      });
+      var newCounts = gkeys.map(function (k) { return groups[k]; });
       return {
-        errors: errors, count: newItems.length + newMoves.length,
-        summary: [newItems.length ? "품목 " + newItems.length + "개" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건" : ""].filter(Boolean).join(", "),
+        errors: errors, count: newItems.length + newMoves.length + newCounts.length,
+        summary: [newItems.length ? "품목 " + newItems.length + "개" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건" : "", newCounts.length ? "실사 " + newCounts.length + "건" : ""].filter(Boolean).join(", "),
         apply: function () {
           reload(); // 그 사이 다른 탭에서 바뀌었을 수 있으니 원본을 다시 읽고 추가
           if (newItems.length) {
@@ -810,8 +1186,15 @@
             newMoves.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (m) { m.code = altNextCode(m.date); alt.moves.push(m); });
             if (!saveAlt()) throw new Error("저장 공간이 부족해요");
           }
+          if (newCounts.length) {
+            newCounts.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (c) {
+              c.lines.sort(function (a, b) { return a.itemCode < b.itemCode ? -1 : 1; });
+              c.code = cntNextCode(c.date); cnt.counts.push(c);
+            });
+            if (!saveCounts()) throw new Error("저장 공간이 부족해요");
+          }
           render();
-          return [newItems.length ? "품목 " + newItems.length + "개를 등록했어요" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건을 추가했어요 (채번코드 자동)" : ""].filter(Boolean).join(" · ") + ".";
+          return [newItems.length ? "품목 " + newItems.length + "개를 등록했어요" : "", newMoves.length ? "대체입출고 " + newMoves.length + "건을 추가했어요 (채번코드 자동)" : "", newCounts.length ? "실사 " + newCounts.length + "건을 추가했어요 (차이는 ⚖️ 재고조정에서 반영)" : ""].filter(Boolean).join(" · ") + ".";
         }
       };
     }
@@ -820,6 +1203,7 @@
   reload();
   resetAltForm();
   resetItemForm();
+  resetCountForm();
   render();
   fromHash();
 })();
