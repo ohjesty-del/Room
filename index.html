@@ -204,6 +204,9 @@
     .grid { grid-template-columns: 1fr; }
     .grid .wide { grid-column: span 1; }
   }
+  .hint { font-weight: normal; font-size: 12px; color: #5a6b7b; }
+  input[readonly] { background: #f3f5f7; }
+  select:disabled { background: #f3f5f7; color: #333; }
 </style>
 </head>
 <body>
@@ -256,8 +259,13 @@
         <select id="fCategory"></select>
       </div>
       <div>
+        <label for="fItemCode">품목코드 <span class="hint" id="fItemCodeHint"></span></label>
+        <input type="text" id="fItemCode" placeholder="재고수불리스트 → 품목코드 등록" list="itemCodeList" autocomplete="off">
+        <datalist id="itemCodeList"></datalist>
+      </div>
+      <div>
         <label for="fItem">품목명 (재고수불용)</label>
-        <input type="text" id="fItem" placeholder="예: 딸기" list="itemList">
+        <input type="text" id="fItem" placeholder="품목코드를 넣으면 자동" list="itemList">
         <datalist id="itemList"></datalist>
       </div>
       <div>
@@ -488,15 +496,30 @@
         var data = JSON.parse(raw);
         if (data && Array.isArray(data.entries)) {
           // 채번코드가 없는 예전 거래에 번호를 붙이고 바로 저장
-          if (assignMissingCodes(data)) localStorage.setItem(STORE_KEY, JSON.stringify(data));
-          return data;
+          if (assignMissingCodes(data)) localStorage.setItem(STORE_KEY, JSON.stringify(data, dropCopied));
+          return resolveItems(data);
         }
       }
     } catch (e) { /* 저장된 값이 깨졌으면 새로 시작 */ }
     return { business: null, entries: [], seq: {} };
   }
+  // 품목코드가 있는 거래는 품목코드만 저장하고, 품목명은 품목코드 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
+  function resolveItems(data) {
+    data.entries.forEach(function (e) {
+      var it = e.itemCode ? LedgerSync.findItem(e.itemCode) : null;
+      if (it) e.item = it.name;
+    });
+    return data;
+  }
+  // 저장할 때 품목코드 등록에서 가져온 품목명은 빼요 (복사본을 만들지 않기)
+  function dropCopied(k, v) {
+    if (v && typeof v === "object" && v.itemCode && LedgerSync.findItem(v.itemCode)) {
+      var o = {}; Object.keys(v).forEach(function (x) { if (x !== "item") o[x] = v[x]; }); return o;
+    }
+    return v;
+  }
   function save() {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORE_KEY, JSON.stringify(state, dropCopied));
     if (window.LedgerSync) LedgerSync.markSeen();
   }
 
@@ -656,7 +679,41 @@
       opts.push('<option value="' + escapeHtml(legacyCat) + '">' + escapeHtml(legacyCat) + " (예전 분류)</option>");
     }
     sel.innerHTML = opts.join("");
+    syncItemCode();
     updateVatPreview();
+  }
+
+  // ---------- 품목코드 ----------
+  // 품목구분 → 분류: 매입은 상품·원재료·부재료, 매출은 상품·제품·반제품만 쓸 수 있어요
+  var GROUP_CAT = {
+    buy: { "상품": "상품", "원재료": "원재료", "부재료": "부재료" },
+    sale: { "상품": "상품매출", "제품": "제품매출", "반제품": "반제품매출" }
+  };
+  // 품목코드 칸을 보고 품목명·분류를 채운다. 반환: { ok, item, msg }
+  function checkItemCode() {
+    var code = $("fItemCode").value.trim();
+    if (!code) return { ok: true, item: null };
+    var it = LedgerSync.findItem(code);
+    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요 (재고수불리스트 → 품목코드 등록)" };
+    var cat = GROUP_CAT[formType][it.group];
+    if (!cat) return { ok: false, item: it, msg: it.group + "은(는) " + (formType === "sale" ? "매출" : "매입") + " 품목이 아니에요" };
+    return { ok: true, item: it, cat: cat };
+  }
+  var freeItemText = ""; // 품목코드를 지우면 되돌릴, 직접 적던 품목명
+  function syncItemCode() {
+    var r = checkItemCode(), fi = $("fItem"), hint = $("fItemCodeHint");
+    var coded = !!(r.ok && r.item);
+    if (coded) {
+      if (!fi.readOnly) freeItemText = fi.value;
+      fi.value = r.item.name;
+      $("fCategory").value = r.cat;
+    } else if (fi.readOnly) {
+      fi.value = freeItemText;
+    }
+    fi.readOnly = coded;
+    $("fCategory").disabled = coded;
+    hint.textContent = r.ok ? (r.item ? "✓ " + r.item.group : "") : "⚠️ " + r.msg;
+    hint.style.color = r.ok ? "" : "#c0392b";
   }
 
   // 공급가액을 넣으면 부가세액 칸을 10%로 채운다. 부가세액은 직접 고칠 수 있다.
@@ -695,7 +752,8 @@
   function resetForm() {
     editingId = null;
     $("fPartner").value = "";
-    $("fItem").value = "";
+    $("fItemCode").value = "";
+    $("fItem").value = ""; freeItemText = "";
     $("fQty").value = "";
     $("fUnit").value = "";
     $("fSupply").value = "";
@@ -719,6 +777,8 @@
     var date = $("fDate").value;
     if (!date) { toast("날짜를 넣어 주세요"); $("fDate").focus(); return; }
     if (!supply) { toast("공급가액을 넣어 주세요"); $("fSupply").focus(); return; }
+    var ic = checkItemCode();
+    if (!ic.ok) { toast(ic.msg); $("fItemCode").focus(); return; }
     var ev = $("fEvidence").value;
     var entry = {
       id: editingId || newId(),
@@ -727,7 +787,7 @@
       partner: $("fPartner").value.trim(),
       category: $("fCategory").value,
       // 재고수불리스트에서 쓰는 품목명·수량·단위 (비워도 저장돼요)
-      item: $("fItem").value.trim(),
+      item: ic.item ? ic.item.name : $("fItem").value.trim(),
       qty: parseQty($("fQty").value),
       unit: $("fUnit").value.trim(),
       total: supply + vat,
@@ -738,6 +798,7 @@
       memo: $("fMemo").value.trim(),
       settled: false
     };
+    if (ic.item) entry.itemCode = ic.item.code; // 품목코드 (품목명은 저장 때 빼고, 읽을 때 찾아요)
     if (hasInvoice(ev)) {
       entry.taxInv = $("fTaxInv").value; // "issued" 발행 / "pending" 미발행
       if (entry.taxInv === "issued") {
@@ -779,7 +840,10 @@
     $("fDate").value = e.date;
     $("fPartner").value = e.partner;
     $("fCategory").value = e.category;
+    $("fItemCode").value = e.itemCode || "";
+    $("fItem").readOnly = false;
     $("fItem").value = e.item || "";
+    syncItemCode();
     $("fQty").value = e.qty ? fmtQty(e.qty) : "";
     $("fUnit").value = e.unit || "";
     // 저장된 공급가액·부가세를 그대로 보여준다 (다시 계산하지 않음)
@@ -902,6 +966,12 @@
     }
 
     renderListView();
+
+    // 품목코드 자동완성 (이 구분(매출·매입)에 쓸 수 있는 품목만)
+    $("itemCodeList").innerHTML = LedgerSync.itemList().filter(function (x) { return GROUP_CAT[formType][x.group]; }).map(function (x) {
+      return '<option value="' + escapeHtml(x.code) + '">' + escapeHtml(x.group + " · " + x.name) + "</option>";
+    }).join("");
+    syncItemCode();
 
     // 품목명 자동완성
     var items = {};
@@ -1119,6 +1189,7 @@
         if (!confirm("백업 파일의 거래 " + data.entries.length + "건으로 지금 내용을 바꿀까요?\n지금 입력된 내용은 사라져요.")) return;
         state = { business: data.business || null, entries: data.entries, seq: data.seq || {} };
         assignMissingCodes(state);
+        resolveItems(state);
         save();
         resetForm();
         render();
@@ -1134,6 +1205,7 @@
   document.querySelectorAll(".type-toggle button").forEach(function (b) {
     b.addEventListener("click", function () { setFormType(b.dataset.type); });
   });
+  $("fItemCode").addEventListener("input", syncItemCode);
   // 공급가액을 넣거나 증빙을 바꾸면 부가세액을 10%로 다시 채운다
   $("fSupply").addEventListener("input", function () {
     var n = parseAmount(this.value);
@@ -1206,6 +1278,7 @@
         }
         if ($("bizModal").classList.contains("show") === false && !state.business) openBiz();
       }
+      resolveItems(state); // 품목코드 등록에서 품목명이 바뀌었으면 바로 반영
       render();
     });
   }

@@ -43,6 +43,20 @@
     { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
     { file: "closing.html",   icon: "📊", name: "원가계산·법인결산", desc: "제조·매출원가 계산, 결산 정리·재무제표" }
   ];
+  var itemCache = { raw: undefined, map: {}, list: [] };
+  function findItem(code) {
+    var raw = null;
+    try { raw = localStorage.getItem(KEYS.items); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+    if (raw !== itemCache.raw) {
+      itemCache = { raw: raw, map: {}, list: [] };
+      try {
+        var d = JSON.parse(raw);
+        ((d && Array.isArray(d.items)) ? d.items : []).forEach(function (x) { if (x && x.code) { itemCache.map[x.code] = x; itemCache.list.push(x); } });
+      } catch (e) { /* 깨진 값이면 빈 목록 */ }
+    }
+    code = String(code == null ? "" : code).trim();
+    return code ? (itemCache.map[code] || null) : null;
+  }
   var listeners = [];
   var last = snapshot();
 
@@ -271,6 +285,10 @@
     // 작업지시서 수정 화면 주소
     woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
     altEditUrl: function (moveId) { return "inventory.html#alt=" + encodeURIComponent(moveId); },
+    // 품목코드 등록(easyLedger.items)에서 품목 찾기: { code, group, name } 또는 null
+    // 매입매출장·작업지시서·대체입출고는 품목코드만 저장하고, 품목명·품목구분은 이걸로 그때그때 찾아요 (원본은 한 곳)
+    findItem: findItem,
+    itemList: function () { findItem(""); return itemCache.list.slice(); },
     // 매입매출장 거래가 '세금계산서(계산서) 미발행'인지. 미발행이면 입고·출고(재고수불)만 잡히고
     // 매출·매입(요약·부가세·일반분개장 자동 전표·원가 집계)에는 들어가지 않아요. 발행하면 매출·매입이 돼요.
     isPendingInvoice: function (e) { return !!e && e.taxInv === "pending" && (e.evidence === "tax" || e.evidence === "invoice"); },

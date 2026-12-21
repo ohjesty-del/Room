@@ -314,8 +314,9 @@
       if (!inR(e.date)) return;
       var group = e.type === "buy" ? BUY_GROUP[e.category] : SALE_GROUP[e.category];
       if (!group) return; // 재고 거래가 아닌 예전 분류
+      var it = e.itemCode ? itemByCode(e.itemCode) : null; // 품목코드가 있으면 품목코드 등록의 품목구분·품목명
       push({ date: e.date, ref: e.code || "", src: "매입매출장", type: e.type === "buy" ? "buy" : "sale",
-        group: group, name: e.item || "", qty: e.qty, unit: e.unit || "", amount: +e.supply || 0,
+        group: it ? it.group : group, name: it ? it.name : (e.item || ""), qty: e.qty, unit: e.unit || "", amount: +e.supply || 0,
         who: [e.partner, e.memo].filter(Boolean).join(" · "), href: LedgerSync.editUrl(e.id), pending: LedgerSync.isPendingInvoice(e) });
     });
 
@@ -323,13 +324,15 @@
     orders.forEach(function (o) {
       if (!inR(o.date)) return;
       var href = LedgerSync.woEditUrl(o.id);
+      var p = o.pcode ? itemByCode(o.pcode) : null, product = p ? p.name : (o.product || "");
       push({ date: o.date, ref: o.code || "", src: "작업지시서", type: "prodin",
-        group: WO_PRODUCT_GROUP[o.pkind] || "제품", name: o.product || "", qty: o.qty, unit: o.unit || "", amount: null,
+        group: p ? p.group : (WO_PRODUCT_GROUP[o.pkind] || "제품"), name: product, qty: o.qty, unit: o.unit || "", amount: null,
         who: "생산", href: href });
       (o.lines || []).forEach(function (l, i) {
+        var li = l.code ? itemByCode(l.code) : null;
         push({ date: o.date, ref: o.code || "", src: "작업지시서", type: "prodout",
-          group: WO_LINE_GROUP[l.kind] || "원재료", name: l.name || "", qty: l.qty, unit: l.unit || "", amount: null,
-          who: "→ " + (o.product || "") + (l.note ? " · " + l.note : ""), href: href, line: i + 1 });
+          group: li ? li.group : (WO_LINE_GROUP[l.kind] || "원재료"), name: li ? li.name : (l.name || ""), qty: l.qty, unit: l.unit || "", amount: null,
+          who: "→ " + product + (l.note ? " · " + l.note : ""), href: href, line: i + 1 });
       });
     });
 
@@ -632,8 +635,14 @@
   function deleteItem(id) {
     var x = items.filter(function (i) { return i.id === id; })[0];
     if (!x) return;
-    var used = alt.moves.filter(function (m) { return m.itemCode === x.code; });
-    if (used.length) { itemMsg(x.code + "는 대체입출고 " + used[0].code + " 등에서 쓰고 있어서 지울 수 없어요.", true); return; }
+    // 대체입출고·매입매출장·작업지시서 어디서든 쓰는 코드는 지울 수 없어요 (그 거래의 품목명을 찾을 수 없게 되므로)
+    var where = null;
+    alt.moves.some(function (m) { if (m.itemCode === x.code) { where = "대체입출고 " + m.code; return true; } });
+    if (!where) easy.entries.some(function (e) { if (e.itemCode === x.code) { where = "매입매출장 " + (e.code || ""); return true; } });
+    if (!where) orders.some(function (o) {
+      if (o.pcode === x.code || (o.lines || []).some(function (l) { return l.code === x.code; })) { where = "작업지시서 " + (o.code || ""); return true; }
+    });
+    if (where) { itemMsg(x.code + "는 " + where + " 등에서 쓰고 있어서 지울 수 없어요.", true); return; }
     if (!confirm(x.code + " " + x.name + " 품목코드를 지울까요?")) return;
     items = items.filter(function (i) { return i.id !== id; });
     if (!saveItems()) { reload(); return; }

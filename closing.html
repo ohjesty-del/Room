@@ -73,7 +73,10 @@
   button.small { padding: 4px 10px; font-size: 14px; }
   button.danger { color: var(--red); }
   .panel h3 { font-size: 16px; margin: 18px 0 8px; }
-  .wo-grid { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr 1fr; gap: 10px; }
+  .wo-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr 1fr 1fr; gap: 10px; }
+  .wo-hint { font-weight: normal; font-size: 12px; color: #5a6b7b; }
+  .wo-hint.err { color: #c0392b; }
+  #sub-wo input[readonly], #sub-wo select:disabled { background: #f3f5f7; color: #333; }
   .wo-filter { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
   #woLineTable td { padding: 6px 4px; }
   #woLineTable input, #woLineTable select { padding: 6px 8px; }
@@ -156,17 +159,20 @@
         <div><label for="woDate">지시일</label><input type="date" id="woDate"></div>
         <div><label for="woKind">제품구분</label>
           <select id="woKind"><option value="prod">제품</option><option value="semi">반제품</option><option value="wip">재공품</option></select></div>
+        <div><label for="woPcode">품목코드 <span class="wo-hint" id="woPcodeHint"></span></label><input type="text" id="woPcode" list="woCodeListP" autocomplete="off" placeholder="품목코드 등록에서"></div>
         <div><label for="woProduct">제품명</label><input type="text" id="woProduct" list="woNameList" placeholder="예: 딸기잼 500g"></div>
         <div><label for="woQty">생산량</label><input type="text" id="woQty" inputmode="decimal" placeholder="예: 1,000"></div>
         <div><label for="woUnit">단위</label><input type="text" id="woUnit" list="woUnitList" placeholder="예: 개"></div>
       </div>
       <h3>투입 자재</h3>
       <div class="table-wrap"><table id="woLineTable">
-        <thead><tr><th class="num">줄</th><th style="width:130px">자재 구분</th><th>자재명</th><th style="width:130px">투입량</th><th style="width:90px">단위</th><th>비고</th><th></th></tr></thead>
+        <thead><tr><th class="num">줄</th><th style="width:130px">자재 구분</th><th style="width:150px">품목코드</th><th>자재명</th><th style="width:130px">투입량</th><th style="width:90px">단위</th><th>비고</th><th></th></tr></thead>
         <tbody id="woLineRows"></tbody>
       </table></div>
       <div style="margin-top:8px"><button id="woAddLine">+ 자재 줄 추가</button></div>
       <datalist id="woNameList"></datalist>
+      <datalist id="woCodeListP"></datalist>
+      <datalist id="woCodeListM"></datalist>
       <datalist id="woUnitList"><option value="개"><option value="kg"><option value="g"><option value="L"><option value="mL"><option value="장"><option value="세트"><option value="박스"><option value="m"></datalist>
       <div class="form-actions">
         <span class="wo-msg" id="woMsg"></span>
@@ -429,9 +435,28 @@
       var n = woSeq(o), k = String(o.date).slice(0, 7);
       if (n && (wo.seq[k] || 0) < n) wo.seq[k] = n;
     });
+    resolveWoItems();
+  }
+  // 품목코드가 있으면 제품명·자재명은 품목코드 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
+  function resolveWoItems() {
+    wo.orders.forEach(function (o) {
+      var p = o.pcode ? LedgerSync.findItem(o.pcode) : null;
+      if (p) o.product = p.name;
+      (o.lines || []).forEach(function (l) {
+        var it = l.code ? LedgerSync.findItem(l.code) : null;
+        if (it) l.name = it.name;
+      });
+    });
+  }
+  // 저장할 때는 품목코드 등록에서 가져온 이름을 빼요 (복사본을 만들지 않기)
+  function dropCopiedWo(k, v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    var drop = (v.pcode && LedgerSync.findItem(v.pcode)) ? "product" : (v.code && v.kind && LedgerSync.findItem(v.code)) ? "name" : null;
+    if (!drop) return v;
+    var o = {}; Object.keys(v).forEach(function (x) { if (x !== drop) o[x] = v[x]; }); return o;
   }
   function saveWO() {
-    try { localStorage.setItem(WO_KEY, JSON.stringify(wo)); }
+    try { localStorage.setItem(WO_KEY, JSON.stringify(wo, dropCopiedWo)); }
     catch (e) { woMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
     LedgerSync.markSeen();
     return true;
@@ -446,26 +471,74 @@
   // ----- 입력 폼 -----
   var woEditId = null;
   var woLines = [];
-  function blankLine(kind) { return { kind: kind || "raw", name: "", qty: "", unit: "", note: "" }; }
+  function blankLine(kind) { return { kind: kind || "raw", code: "", name: "", qty: "", unit: "", note: "" }; }
+  // 품목구분 → 제품구분 / 자재 구분
+  var P_GROUP = { "제품": "prod", "반제품": "semi" };
+  var M_GROUP = { "원재료": "raw", "부재료": "sub", "반제품": "semi" };
+  // 품목코드 확인. 반환: { ok, item, kind, msg }
+  function checkCode(code, map, what) {
+    code = String(code || "").trim();
+    if (!code) return { ok: true, item: null };
+    var it = LedgerSync.findItem(code);
+    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요" };
+    if (!map[it.group]) return { ok: false, item: it, msg: it.group + "은(는) " + what + "(으)로 쓸 수 없어요" };
+    return { ok: true, item: it, kind: map[it.group] };
+  }
+  var freeProduct = "";
+  function syncPcode() {
+    var r = checkCode($("woPcode").value, P_GROUP, "제품"), fp = $("woProduct"), coded = !!(r.ok && r.item);
+    if (coded) { if (!fp.readOnly) freeProduct = fp.value; fp.value = r.item.name; $("woKind").value = r.kind; }
+    else if (fp.readOnly) fp.value = freeProduct;
+    fp.readOnly = coded; $("woKind").disabled = coded;
+    $("woPcodeHint").textContent = r.ok ? (r.item ? "✓ " + r.item.group : "") : "⚠️ " + r.msg;
+    $("woPcodeHint").className = "wo-hint" + (r.ok ? "" : " err");
+  }
+  // 자재 줄의 품목코드 → 자재 구분·자재명 (그 줄의 칸만 바꿔서 입력 중 커서가 튀지 않게)
+  function syncLineCode(i) {
+    var l = woLines[i], tr = $("woLineRows").rows[i];
+    var r = checkCode(l.code, M_GROUP, "투입 자재"), coded = !!(r.ok && r.item);
+    if (coded) { if (!l._coded) l._free = l.name; l.name = r.item.name; l.kind = r.kind; }
+    else if (l._coded) l.name = l._free || "";
+    l._coded = coded;
+    if (!tr) return;
+    var nm = tr.querySelector('input[data-f="name"]'), kd = tr.querySelector('select[data-f="kind"]'), hint = tr.querySelector(".wo-hint");
+    nm.value = l.name; nm.readOnly = coded; kd.value = l.kind; kd.disabled = coded;
+    hint.textContent = r.ok ? "" : "⚠️ " + r.msg;
+  }
   function renderWoLines() {
     $("woLineRows").innerHTML = woLines.map(function (l, i) {
       return '<tr><td class="num">' + (i + 1) + "</td>" +
         '<td><select data-i="' + i + '" data-f="kind">' + Object.keys(MKIND).map(function (k) {
           return '<option value="' + k + '"' + (l.kind === k ? " selected" : "") + ">" + MKIND[k] + "</option>";
         }).join("") + "</select></td>" +
+        '<td><input data-i="' + i + '" data-f="code" list="woCodeListM" autocomplete="off" value="' + esc(l.code || "") + '" placeholder="선택"><div class="wo-hint err"></div></td>' +
         '<td><input data-i="' + i + '" data-f="name" list="woNameList" value="' + esc(l.name) + '" placeholder="예: 딸기"></td>' +
         '<td><input data-i="' + i + '" data-f="qty" inputmode="decimal" value="' + esc(l.qty) + '" placeholder="0"></td>' +
         '<td><input data-i="' + i + '" data-f="unit" list="woUnitList" value="' + esc(l.unit) + '" placeholder="kg"></td>' +
         '<td><input data-i="' + i + '" data-f="note" value="' + esc(l.note) + '"></td>' +
         '<td><button class="small danger" data-del-line="' + i + '"' + (woLines.length < 2 ? " disabled" : "") + ">줄 삭제</button></td></tr>";
     }).join("");
+    woLines.forEach(function (l, i) { syncLineCode(i); });
+    fillCodeLists();
+  }
+  // 품목코드 자동완성: 제품 칸은 제품·반제품, 자재 줄은 원재료·부재료·반제품
+  function fillCodeLists() {
+    var all = LedgerSync.itemList();
+    function opts(map) {
+      return all.filter(function (x) { return map[x.group]; }).map(function (x) {
+        return '<option value="' + esc(x.code) + '">' + esc(x.group + " · " + x.name) + "</option>";
+      }).join("");
+    }
+    $("woCodeListP").innerHTML = opts(P_GROUP);
+    $("woCodeListM").innerHTML = opts(M_GROUP);
   }
   function resetWoForm() {
     woEditId = null;
     var d = new Date();
     $("woDate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     $("woKind").value = "prod";
-    $("woProduct").value = ""; $("woQty").value = ""; $("woUnit").value = "개";
+    $("woPcode").value = ""; $("woProduct").value = ""; freeProduct = ""; syncPcode();
+    $("woQty").value = ""; $("woUnit").value = "개";
     woLines = [blankLine("raw"), blankLine("sub")];
     $("woFormTitle").textContent = "작업지시서 입력";
     $("woSave").textContent = "+ 작업지시서 저장";
@@ -477,8 +550,9 @@
     if (!o) return;
     woEditId = id;
     $("woDate").value = o.date; $("woKind").value = o.pkind;
-    $("woProduct").value = o.product; $("woQty").value = fmtQty(o.qty); $("woUnit").value = o.unit || "";
-    woLines = o.lines.map(function (l) { return { kind: l.kind, name: l.name, qty: fmtQty(l.qty), unit: l.unit || "", note: l.note || "" }; });
+    $("woPcode").value = o.pcode || ""; $("woProduct").readOnly = false; $("woProduct").value = o.product; syncPcode();
+    $("woQty").value = fmtQty(o.qty); $("woUnit").value = o.unit || "";
+    woLines = o.lines.map(function (l) { return { kind: l.kind, code: l.code || "", name: l.name, qty: fmtQty(l.qty), unit: l.unit || "", note: l.note || "" }; });
     $("woFormTitle").textContent = "작업지시서 수정 · " + o.code;
     $("woSave").textContent = "수정 저장";
     $("woCancel").hidden = false;
@@ -491,16 +565,23 @@
     if (!date) { woMsg("지시일을 넣어 주세요.", true); $("woDate").focus(); return; }
     if (!product) { woMsg("제품명을 넣어 주세요.", true); $("woProduct").focus(); return; }
     if (!(qty > 0)) { woMsg("생산량을 넣어 주세요.", true); $("woQty").focus(); return; }
+    var pc = checkCode($("woPcode").value, P_GROUP, "제품");
+    if (!pc.ok) { woMsg("제품 품목코드: " + pc.msg, true); $("woPcode").focus(); return; }
     var lines = [];
     for (var i = 0; i < woLines.length; i++) {
       var l = woLines[i], name = String(l.name).trim();
+      var lc = checkCode(l.code, M_GROUP, "투입 자재");
+      if (!lc.ok) { woMsg((i + 1) + "번 줄 품목코드: " + lc.msg, true); return; }
       if (!name) continue; // 자재명이 빈 줄은 저장하지 않음
       var q = parseQty(l.qty);
       if (!(q > 0)) { woMsg((i + 1) + "번 줄의 투입량을 넣어 주세요.", true); return; }
-      lines.push({ kind: l.kind, name: name, qty: q, unit: String(l.unit).trim(), note: String(l.note).trim() });
+      var line = { kind: l.kind, name: name, qty: q, unit: String(l.unit).trim(), note: String(l.note).trim() };
+      if (lc.item) line.code = lc.item.code; // 품목코드 (자재명은 저장 때 빼고, 읽을 때 찾아요)
+      lines.push(line);
     }
     if (!lines.length) { woMsg("투입 자재를 한 줄 이상 넣어 주세요.", true); return; }
     var o = { id: woEditId || newId(), date: date, pkind: $("woKind").value, product: product, qty: qty, unit: $("woUnit").value.trim(), lines: lines };
+    if (pc.item) o.pcode = pc.item.code; // 품목코드 (제품명은 저장 때 빼고, 읽을 때 찾아요)
     var msg;
     if (woEditId) {
       var idx = -1;
@@ -641,6 +722,7 @@
     var el = e.target, i = el.dataset.i;
     if (i == null) return;
     woLines[+i][el.dataset.f] = el.value;
+    if (el.dataset.f === "code") syncLineCode(+i);
   });
   $("woLineRows").addEventListener("change", function (e) {
     var el = e.target, i = el.dataset.i;
@@ -660,6 +742,7 @@
     var inputs = $("woLineRows").querySelectorAll('input[data-f="name"]');
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
+  $("woPcode").addEventListener("input", syncPcode);
   $("woQty").addEventListener("blur", function () { var n = parseQty(this.value); if (n) this.value = fmtQty(n); });
   $("woSave").addEventListener("click", saveWoForm);
   $("woCancel").addEventListener("click", function () { resetWoForm(); woMsg(""); });
@@ -720,7 +803,7 @@
     renderClosing();
   }
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
-  LedgerSync.onChange(function () { reload(); render(); });
+  LedgerSync.onChange(function () { reload(); render(); syncPcode(); renderWoLines(); }); // 품목코드 등록이 바뀌면 입력 중인 칸도 새 이름으로
   reload();
   render();
   openPendingWo();
