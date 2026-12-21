@@ -806,6 +806,13 @@
         if (!entry.invDate) { toast("세금계산서 작성일자를 넣어 주세요"); $("fInvDate").focus(); return; }
       }
     }
+    var lockOld = editingId ? state.entries.find(function (x) { return x.id === editingId; }) : null;
+    if (lockOld && entryLocked(lockOld) && !onlyIssuing(lockOld, entry)) {
+      toast(closedText() + " 이 거래는 고칠 수 없어요" + (isPending(lockOld) ? " (세금계산서 발행 처리만 할 수 있어요)" : "")); return;
+    }
+    if (!(lockOld && entryLocked(lockOld)) && entryLocked(entry)) {
+      toast(closedText() + " 그 날짜로는 저장할 수 없어요"); return;
+    }
     if (editingId) {
       var i = state.entries.findIndex(function (e) { return e.id === editingId; });
       if (i >= 0) {
@@ -835,6 +842,8 @@
   function startEdit(id) {
     var e = state.entries.find(function (x) { return x.id === id; });
     if (!e) return;
+    if (entryLocked(e) && !isPending(e)) { toast(closedText() + " 이 거래는 고칠 수 없어요"); return; }
+    if (entryLocked(e)) setTimeout(function () { toast("마감된 거래예요. 세금계산서 발행 처리(발행·작성일자)만 할 수 있어요"); }, 0);
     editingId = id;
     setFormType(e.type, e.category);
     $("fDate").value = e.date;
@@ -863,9 +872,31 @@
     $("formTitle").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // ---------- 마감 (ledger-sync.js 공통) ----------
+  // 매입매출장 마감일까지(그날 포함)는 거래를 추가·수정·삭제할 수 없어요.
+  // 거래일·세금계산서 작성일자·외상 완료일 중 하나라도 마감일 이전이면 그 거래는 잠겨요.
+  // 예외: 미발행 거래에 세금계산서를 '발행'으로 바꾸는 것은 (다른 칸을 그대로 두고, 작성일자가 마감 뒤면) 할 수 있어요.
+  // 재고수불리스트 마감일까지의 거래일(입고·출고)도 잠가요 (그날까지의 수불 수량이 바뀌지 않도록).
+  function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
+  function closedOn(d) { return LedgerSync.isClosed("easy", d); }
+  var lockWhy = "";
+  function closedText() { return lockWhy || ("매입매출장이 " + LedgerSync.closedDate("easy") + "까지 마감되어"); }
+  function entryLocked(e) {
+    if (closedOn(e.date) || closedOn(LedgerSync.bookDate(e)) || (e.settled && closedOn(e.settledDate))) { lockWhy = ""; return true; }
+    if (invClosed(e.date)) { lockWhy = "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; return true; }
+    return false;
+  }
+  var LOCK_SAME = ["type", "date", "partner", "category", "itemCode", "qty", "unit", "supply", "vat", "evidence", "pay", "memo"];
+  function onlyIssuing(old, nw) {
+    if (!isPending(old) || nw.taxInv !== "issued" || closedOn(nw.invDate)) return false;
+    return LOCK_SAME.every(function (k) { return String(old[k] == null ? "" : old[k]) === String(nw[k] == null ? "" : nw[k]); }) &&
+      (old.itemCode ? true : String(old.item || "") === String(nw.item || ""));
+  }
+
   function deleteEntry(id) {
     var e = state.entries.find(function (x) { return x.id === id; });
     if (!e) return;
+    if (entryLocked(e)) { toast(closedText() + " 이 거래는 지울 수 없어요"); return; }
     if (!confirm(e.date + " " + (e.partner || e.category) + " " + won(e.total) + " 거래를 지울까요?")) return;
     state.entries = state.entries.filter(function (x) { return x.id !== id; });
     if (editingId === id) resetForm();
@@ -877,6 +908,7 @@
   function settleEntry(id) {
     var e = state.entries.find(function (x) { return x.id === id; });
     if (!e) return;
+    if (e.settled ? closedOn(e.settledDate) : closedOn(todayStr())) { toast(closedText() + " 외상 완료 표시를 바꿀 수 없어요"); return; }
     e.settled = !e.settled;
     // 분개장에 '대금 받음/지급' 전표를 만들 때 쓰는 날짜
     e.settledDate = e.settled ? todayStr() : null;
@@ -959,8 +991,10 @@
           "<td>" + payCell + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
           "<td>" + settleBtn +
+          (entryLocked(e) ? '<span class="tag" title="' + escapeHtml(closedText()) + ' 고칠 수 없어요 (마감 취소 후 가능)">🔒 마감</span>' +
+            (isPending(e) ? ' <button class="small" data-act="edit" data-id="' + e.id + '" title="세금계산서 발행 처리만 할 수 있어요">발행</button>' : "") :
           '<button class="small" data-act="edit" data-id="' + e.id + '">수정</button> ' +
-          '<button class="small danger" data-act="del" data-id="' + e.id + '">삭제</button></td>' +
+          '<button class="small danger" data-act="del" data-id="' + e.id + '">삭제</button>') + "</td>" +
           "</tr>";
       }).join("");
     }
@@ -1083,7 +1117,8 @@
           "<td>" + evCell(e) + "</td>" +
           "<td>" + payCell + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
-          '<td class="lv-act"><button class="small" data-act="edit" data-id="' + e.id + '">수정</button></td>' +
+          '<td class="lv-act">' + (entryLocked(e) ? '<span class="tag">🔒 마감</span>' + (isPending(e) ? ' <button class="small" data-act="edit" data-id="' + e.id + '">발행</button>' : "") :
+            '<button class="small" data-act="edit" data-id="' + e.id + '">수정</button>') + "</td>" +
           "</tr>";
       }).join("");
       $("lvFoot").innerHTML = '<tr><td colspan="7">합계' + (rows.some(isPending) ? " (미발행 제외)" : "") + "</td>" +
@@ -1186,6 +1221,7 @@
       try {
         var data = JSON.parse(reader.result);
         if (!data || !Array.isArray(data.entries)) throw new Error("bad");
+        if (LedgerSync.closedDate("easy") || LedgerSync.closedDate("inventory")) { alert("마감된 기간이 있어" + " 백업을 불러올 수 없어요 (마감된 거래가 바뀔 수 있어요).\n먼저 화면 맨 위 '🔒 마감'에서 마감을 취소하세요."); return; }
         if (!confirm("백업 파일의 거래 " + data.entries.length + "건으로 지금 내용을 바꿀까요?\n지금 입력된 내용은 사라져요.")) return;
         state = { business: data.business || null, entries: data.entries, seq: data.seq || {} };
         assignMissingCodes(state);
@@ -1304,6 +1340,10 @@
 
   // ---------- 시작 ----------
   $("fDate").value = todayStr();
+  // ---------- 마감 버튼 (ledger-sync.js 공통, 공통 메뉴 오른쪽) ----------
+  LedgerSync.closingTools({ book: "easy", note: "거래일·세금계산서 작성일자·외상 완료일 중 하나라도 마감일 이전이면 그 거래는 잠겨요. 단, 미발행 거래의 세금계산서 발행 처리(작성일자가 마감일 뒤)는 할 수 있어요.",
+    onChange: function () { if (editingId) { var e = state.entries.find(function (x) { return x.id === editingId; }); if (e && entryLocked(e) && !isPending(e)) resetForm(); } render(); } });
+
   // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
   // 업로드한 거래는 이 화면에서 입력한 것과 똑같이 easyLedger.v1에 추가돼요 (채번코드 자동).
   function revMap(o) { var r = {}; Object.keys(o).forEach(function (k) { r[o[k]] = k; }); return r; }
@@ -1394,6 +1434,9 @@
             if (!invDate) invDate = date;
           }
         }
+        if (date && invClosed(date)) bad("재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어 거래일 " + date + "인 거래는 올릴 수 없어요");
+        else if (date && closedOn(date)) bad(closedText() + " 거래일 " + date + "인 거래는 올릴 수 없어요");
+        else if (invDate && closedOn(invDate)) bad(closedText() + " 작성일자 " + invDate + "인 거래는 올릴 수 없어요");
         if (errors.length > errN) return;
         var e = {
           id: newId(), type: type, date: date, partner: X.str(r["거래처"]), category: cat,

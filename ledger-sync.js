@@ -35,6 +35,7 @@
     workOrders: "easyLedger.workOrders",
     vatInputs: "easyLedger.vatInputs",
     altMoves: "easyLedger.altMoves",  // 대체입출고 { seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir, altType, itemCode, qty, note } ] }
+    closing: "easyLedger.closing",    // 마감 { journal: { date, history: [ { date, at } ] }, easy: { … } }  (date까지 수정 불가)
     items: "easyLedger.items"         // 품목 등록 { items: [ { id, code, group, name } ] }   // 부가가치세 신고서 직접 입력 칸 { "2026-2f": { l24: { t: 100000 } }, _refund: { bank, account } }
   };
   // 프로그램 화면 목록 (공통 메뉴 순서)
@@ -502,6 +503,7 @@
       // 화면마다 다른 button 모양이 섞이지 않도록 !important로 고정
       "#ledgerNav .xl button{font-family:inherit!important;font-size:13px!important;font-weight:400!important;line-height:1.4!important;white-space:nowrap;border:1px solid rgba(255,255,255,.35)!important;background:transparent!important;color:#fff!important;border-radius:6px!important;padding:4px 10px!important;margin:0!important;height:auto!important;min-height:0!important;box-shadow:none!important;cursor:pointer}" +
       "#ledgerNav .xl button:hover{background:rgba(255,255,255,.12)!important}" +
+      "#ledgerNav .xl .cl-btn.on{border-color:#f0b429!important;color:#ffd166!important}" +
       "#lsModal{position:fixed;inset:0;background:rgba(15,23,32,.45);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}" +
       "#lsModal .box{background:#fff;color:#1f2933;border-radius:12px;max-width:640px;width:calc(100% - 32px);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25)}" +
       "#lsModal h3{margin:0;padding:16px 20px;font-size:18px;border-bottom:1px solid #e4e7eb}" +
@@ -568,11 +570,11 @@
       addXlCss();
       var nav = document.getElementById("ledgerNav");
       if (!nav) { mountNav(); nav = document.getElementById("ledgerNav"); }
-      var box = document.createElement("div"); box.className = "xl";
-      box.innerHTML = '<button type="button" class="xl-tpl" title="' + hesc(spec.file) + ' 업로드 양식(.xlsx) 받기">📥 엑셀 양식</button>' +
+      var box = nav.querySelector(".xl");
+      if (!box) { box = document.createElement("div"); box.className = "xl"; nav.querySelector(".in").appendChild(box); }
+      box.insertAdjacentHTML("beforeend", '<button type="button" class="xl-tpl" title="' + hesc(spec.file) + ' 업로드 양식(.xlsx) 받기">📥 엑셀 양식</button>' +
         '<button type="button" class="xl-up" title="양식에 적은 ' + hesc(spec.file) + ' 자료를 한 번에 올리기">📤 엑셀 업로드</button>' +
-        '<input type="file" accept=".xlsx,.csv" hidden>';
-      nav.querySelector(".in").appendChild(box);
+        '<input type="file" accept=".xlsx,.csv" hidden>');
       var input = box.querySelector("input");
       box.querySelector(".xl-tpl").addEventListener("click", function () {
         downloadBlob(writeXlsx(templateBook(spec)), spec.file + "_업로드양식.xlsx");
@@ -614,6 +616,72 @@
     if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
   }
 
+
+  // ---------------------------------------------------------------
+  // 마감 (일반분개장 = "journal", 매입매출장 = "easy", 재고수불리스트 = "inventory")
+  //   - 재고 마감은 그날까지의 수불 수량을 고정해요: 대체입출고(일자), 작업지시서(지시일), 매입매출장 거래(거래일)를 잠가요.
+  //   - 마감일을 정하면 그날까지(그날 포함)의 자료는 추가·수정·삭제할 수 없어요.
+  //   - 원본: easyLedger.closing = { journal: { date: "YYYY-MM-DD", history: [ { date, at } ] }, easy: { … } }
+  //   - 마감 취소는 바로 앞 마감일로 되돌려요 (처음 마감이면 마감 없음).
+  //   - 각 화면은 저장·삭제 전에 LedgerSync.isClosed(장부, 날짜)로 확인해요.
+  // ---------------------------------------------------------------
+  var BOOK_NAME = { journal: "일반분개장", easy: "매입매출장", inventory: "재고수불리스트" };
+  function closeInfo(book) { var c = read(KEYS.closing, {}) || {}; var b = c[book]; return (b && b.date) ? b : { date: "", history: [] }; }
+  function closedDate(book) { return closeInfo(book).date || ""; }
+  function isClosed(book, date) { var d = closedDate(book); return !!(d && date && String(date) <= d); }
+  function writeClose(book, info) {
+    var c = read(KEYS.closing, {}) || {};
+    if (info) c[book] = info; else delete c[book];
+    localStorage.setItem(KEYS.closing, JSON.stringify(c));
+    window.LedgerSync.markSeen();
+  }
+  function todayYmd() { var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function closingTools(opt) {
+    var book = opt.book, name = BOOK_NAME[book] || book, btn;
+    function label() { var d = closedDate(book); btn.textContent = d ? "🔒 " + dotDate(d) + "까지 마감" : "🔓 마감"; btn.classList.toggle("on", !!d); btn.title = d ? name + " " + d + "까지 마감됨 (누르면 마감 바꾸기)" : name + " 마감하기"; }
+    function open() {
+      var info = closeInfo(book), cur = info.date, prev = (info.history || []).slice(-2, -1)[0];
+      modal(name + " 마감",
+        "<p>마감일을 정하면 <b>그날까지(그날 포함)</b>의 " + name + " 자료는 <b>추가·수정·삭제할 수 없어요</b>." + (opt.note ? " " + hesc(opt.note) : "") + "</p>" +
+        "<p>지금: " + (cur ? "<b>" + dotDate(cur) + "까지 마감됨</b>" : "마감 안 됨") + "</p>" +
+        '<p><label>마감일 <input type="date" class="cl-date" value="' + (cur && cur >= todayYmd() ? cur : todayYmd()) + '" style="font:inherit;padding:6px 8px;border:1px solid #cbd2d9;border-radius:6px"></label> ' +
+        '<button type="button" class="cl-do" style="font:inherit;background:#1f6feb;color:#fff;border:1px solid #1f6feb;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:700">🔒 마감하기</button></p>' +
+        (cur ? '<p style="margin-top:14px;padding-top:12px;border-top:1px solid #e4e7eb">잘못 마감했다면 <button type="button" class="cl-undo" style="font:inherit;background:#fff;color:#c0392b;border:1px solid #e3a7a0;border-radius:8px;padding:6px 14px;cursor:pointer">마감 취소</button> ' +
+          (prev ? "→ 바로 앞 마감일 " + dotDate(prev.date) + "로 되돌려요." : "→ 마감이 모두 풀려요.") + "</p>" : ""));
+      var m = document.getElementById("lsModal");
+      m.querySelector(".cl-do").addEventListener("click", function () {
+        var d = m.querySelector(".cl-date").value;
+        if (!d) { alert("마감일을 골라 주세요."); return; }
+        if (cur && d <= cur) { alert("이미 " + dotDate(cur) + "까지 마감돼 있어요. 그보다 뒤 날짜를 고르세요.\n앞 날짜로 줄이려면 '마감 취소'를 쓰세요."); return; }
+        if (opt.check) { var why = opt.check(d); if (why) { alert(why); return; } }
+        if (!confirm(dotDate(d) + "까지 " + name + "을(를) 마감할까요?\n마감하면 그날까지의 자료를 추가·수정·삭제할 수 없어요.")) return;
+        var h = (info.history || []).concat([{ date: d, at: new Date().toISOString() }]);
+        writeClose(book, { date: d, history: h });
+        m.remove(); label(); if (opt.onChange) opt.onChange();
+      });
+      var u = m.querySelector(".cl-undo");
+      if (u) u.addEventListener("click", function () {
+        if (!confirm(name + " 마감(" + dotDate(cur) + "까지)을 취소할까요?" + (prev ? "\n" + dotDate(prev.date) + "까지 마감으로 되돌아가요." : ""))) return;
+        var h = (info.history || []).slice(0, -1);
+        writeClose(book, h.length ? { date: h[h.length - 1].date, history: h } : null);
+        m.remove(); label(); if (opt.onChange) opt.onChange();
+      });
+    }
+    function mount() {
+      addXlCss();
+      var nav = document.getElementById("ledgerNav");
+      if (!nav) { mountNav(); nav = document.getElementById("ledgerNav"); }
+      var box = nav.querySelector(".xl");
+      if (!box) { box = document.createElement("div"); box.className = "xl"; nav.querySelector(".in").appendChild(box); }
+      btn = document.createElement("button"); btn.type = "button"; btn.className = "cl-btn";
+      box.insertBefore(btn, box.firstChild);
+      btn.addEventListener("click", open);
+      label();
+      listeners.push(function (keys) { if (keys.indexOf(KEYS.closing) >= 0) label(); });
+    }
+    if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+  }
+
   window.LedgerSync = {
     PREFIX: PREFIX,
     KEYS: KEYS,
@@ -647,6 +715,11 @@
     rangeRow: rangeRow,
     // 엑셀 양식 받기·업로드 버튼 (공통 메뉴 오른쪽). 값 바꾸기 도우미: xl.str / xl.num / xl.date
     excelTools: excelTools,
+    // 마감: closingTools({ book: "journal"|"easy", note, check, onChange }) 버튼(공통 메뉴 오른쪽),
+    //       closedDate(장부) → "YYYY-MM-DD" 또는 "",  isClosed(장부, 날짜) → 그날이 마감됐는지
+    closingTools: closingTools,
+    closedDate: closedDate,
+    isClosed: isClosed,
     xl: { str: xlStr, num: xlNum, date: xlDate, write: writeXlsx, read: readBook }
   };
 })();

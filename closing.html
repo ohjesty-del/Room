@@ -545,9 +545,13 @@
     $("woCancel").hidden = true;
     renderWoLines();
   }
+  // ----- 마감 (재고수불리스트 마감일까지의 작업지시서는 고칠 수 없어요 — 생산입고·생산출고 수량이 바뀌지 않도록) -----
+  function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
+  function invClosedMsg() { return "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
   function editWo(id) {
     var o = wo.orders.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
+    if (invClosed(o.date)) { woMsg(invClosedMsg() + " " + o.code + "는 고칠 수 없어요.", true); return; }
     woEditId = id;
     $("woDate").value = o.date; $("woKind").value = o.pkind;
     $("woPcode").value = o.pcode || ""; $("woProduct").readOnly = false; $("woProduct").value = o.product; syncPcode();
@@ -567,6 +571,8 @@
     if (!(qty > 0)) { woMsg("생산량을 넣어 주세요.", true); $("woQty").focus(); return; }
     var pc = checkCode($("woPcode").value, P_GROUP, "제품");
     if (!pc.ok) { woMsg("제품 품목코드: " + pc.msg, true); $("woPcode").focus(); return; }
+    var oldO = woEditId ? wo.orders.filter(function (x) { return x.id === woEditId; })[0] : null;
+    if ((oldO && invClosed(oldO.date)) || invClosed(date)) { woMsg(invClosedMsg() + " " + (oldO && invClosed(oldO.date) ? "이 작업지시서는 고칠 수 없어요." : date + "에는 저장할 수 없어요."), true); return; }
     var lines = [];
     for (var i = 0; i < woLines.length; i++) {
       var l = woLines[i], name = String(l.name).trim();
@@ -605,6 +611,7 @@
   function deleteWo(id) {
     var o = wo.orders.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
+    if (invClosed(o.date)) { woMsg(invClosedMsg() + " " + o.code + "는 지울 수 없어요.", true); return; }
     if (!confirm(o.code + " " + o.product + " 작업지시서를 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
     wo.orders = wo.orders.filter(function (x) { return x.id !== id; });
     if (!saveWO()) { loadWO(); return; }
@@ -664,7 +671,8 @@
           '<td class="num">' + qtyText(l.qty, l.unit) + "</td>" +
           "<td>" + esc(l.note) + "</td>" +
           '<td class="wo-act">' + (li === 0
-            ? '<button class="small" data-wo-edit="' + esc(w.id) + '">수정</button> <button class="small danger" data-wo-del="' + esc(w.id) + '">삭제</button>'
+            ? (invClosed(w.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (재고수불리스트에서 마감 취소 후 가능)">🔒 마감</span>'
+              : '<button class="small" data-wo-edit="' + esc(w.id) + '">수정</button> <button class="small danger" data-wo-del="' + esc(w.id) + '">삭제</button>')
             : "") + "</td></tr>";
       });
     });
@@ -854,6 +862,7 @@
         function first(h) { for (var i = 0; i < g.rows.length; i++) if (X.str(g.rows[i][h]) !== "") return g.rows[i][h]; return ""; }
         var date = X.date(first("지시일"));
         if (!date) errors.push(at + (date === "" ? "지시일을 적어 주세요" : "지시일을 날짜로 읽을 수 없어요"));
+        else if (invClosed(date)) errors.push(at + invClosedMsg() + " 지시일 " + date + "인 작업지시서는 올릴 수 없어요");
         var pcode = X.str(first("제품 품목코드")), pk = X.str(first("제품구분")) ? PK[X.str(first("제품구분"))] : null, product = X.str(first("제품명")), pit = null;
         if (X.str(first("제품구분")) && !pk) errors.push(at + "제품구분은 제품·반제품·재공품 중 하나로 적어 주세요");
         if (pcode) {

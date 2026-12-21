@@ -503,9 +503,15 @@
     $("altFormTitle").textContent = "대체입출고 입력";
     $("altSave").textContent = "+ 저장"; $("altCancel").hidden = true;
   }
+  // ---------- 마감 (ledger-sync.js 공통) ----------
+  // 재고수불리스트 마감일까지(그날 포함)의 대체입출고는 추가·수정·삭제할 수 없어요.
+  // (매입매출장 거래일·작업지시서 지시일도 같은 마감일로 잠겨요 — 그날까지의 수불 수량이 바뀌지 않도록)
+  function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
+  function invClosedMsg() { return "재고수불리스트가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
   function editAlt(id) {
     var m = alt.moves.filter(function (x) { return x.id === id; })[0];
     if (!m) return false;
+    if (invClosed(m.date)) { altMsg(invClosedMsg() + " " + m.code + "는 고칠 수 없어요.", true); return true; }
     altEditId = id;
     $("altDate").value = m.date; $("altDir").value = m.dir; fillAltTypes(m.dir, m.altType);
     $("altItemCode").value = m.itemCode || ""; $("altQty").value = fmtQty(m.qty); $("altNote").value = m.note || "";
@@ -524,6 +530,8 @@
     if (!code) { altMsg("품목코드를 넣어 주세요.", true); $("altItemCode").focus(); return; }
     if (!itemByCode(code)) { altMsg("등록되지 않은 품목코드예요. 🏷️ 품목 등록에서 먼저 등록하세요.", true); $("altItemCode").focus(); return; }
     if (!(qty > 0)) { altMsg("수량을 넣어 주세요.", true); $("altQty").focus(); return; }
+    var oldM = altEditId ? alt.moves.filter(function (x) { return x.id === altEditId; })[0] : null;
+    if ((oldM && invClosed(oldM.date)) || invClosed(date)) { altMsg(invClosedMsg() + " " + (oldM && invClosed(oldM.date) ? "이 건은 고칠 수 없어요." : date + "에는 저장할 수 없어요."), true); return; }
     // 품목구분·품목명은 저장하지 않아요 (품목 등록이 원본)
     var m = { id: altEditId || newId(), date: date, dir: $("altDir").value, altType: $("altType").value, itemCode: code, qty: qty, note: $("altNote").value.trim() };
     var msg;
@@ -548,6 +556,7 @@
   function deleteAlt(id) {
     var m = alt.moves.filter(function (x) { return x.id === id; })[0];
     if (!m) return;
+    if (invClosed(m.date)) { altMsg(invClosedMsg() + " " + m.code + "는 지울 수 없어요.", true); return; }
     if (!confirm(m.code + " " + altItem(m).name + " 건을 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
     alt.moves = alt.moves.filter(function (x) { return x.id !== id; });
     if (!saveAlt()) { reload(); return; }
@@ -570,7 +579,8 @@
         '<td><span class="tag ' + (isIn ? "altin" : "altout") + '">' + (isIn ? "대체입고" : "대체출고") + "</span></td>" +
         "<td>" + esc(m.altType || "") + "</td><td>" + esc(m.itemCode) + "</td><td>" + esc(it.group) + "</td><td>" + esc(it.name) + "</td>" +
         '<td class="num ' + (isIn ? "in" : "out") + '">' + fmtQty(m.qty) + (m.unit ? " " + esc(m.unit) : "") + "</td><td>" + esc(m.note) + "</td>" +
-        '<td class="noprint"><button class="small" data-alt-edit="' + m.id + '">수정</button> <button class="small danger" data-alt-del="' + m.id + '">삭제</button></td></tr>';
+        '<td class="noprint">' + (invClosed(m.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (마감 취소 후 가능)">🔒 마감</span>' :
+          '<button class="small" data-alt-edit="' + m.id + '">수정</button> <button class="small danger" data-alt-del="' + m.id + '">삭제</button>') + "</td></tr>";
     }).join("") : '<tr><td colspan="10" class="empty">' + periodText() + "에는 대체입출고가 없어요.</td></tr>";
     // 품목코드 고르기 목록 (등록된 품목코드)
     $("altCodeList").innerHTML = items.slice().sort(function (a, b) { return a.code < b.code ? -1 : 1; }).map(function (x) {
@@ -723,6 +733,11 @@
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
   LedgerSync.onChange(function () { reload(); render(); });
 
+  // ---------- 마감 버튼 (ledger-sync.js 공통, 공통 메뉴 오른쪽) ----------
+  LedgerSync.closingTools({ book: "inventory",
+    note: "재고 마감은 그날까지의 수불 수량을 고정해요: 대체입출고뿐 아니라 매입매출장 거래(거래일 기준)와 작업지시서(지시일 기준)도 그날까지는 고칠 수 없어요. 품목 등록(품목명 고치기)은 마감과 상관없어요.",
+    onChange: function () { if (altEditId) { var m = alt.moves.filter(function (x) { return x.id === altEditId; })[0]; if (m && invClosed(m.date)) resetAltForm(); } render(); } });
+
   // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
   // 품목은 easyLedger.items, 대체입출고는 easyLedger.altMoves에 추가돼요. 수불 리스트는 계산 결과라 올리지 않아요.
   var GROUPS_ALL = ["원재료", "부재료", "상품", "제품", "반제품"];
@@ -779,6 +794,7 @@
         else if (!itemByCode(code) && !seen[code]) errors.push(at + "품목코드 " + code + "는 등록되지 않았어요");
         var qty = X.num(r["수량"]);
         if (qty == null || isNaN(qty) || qty <= 0) errors.push(at + "수량을 0보다 큰 숫자로 적어 주세요");
+        if (date && invClosed(date)) errors.push(at + invClosedMsg() + " " + date + " 건은 올릴 수 없어요");
         if (errors.length === n) newMoves.push({ id: newId(), date: date, dir: dir, altType: type, itemCode: code, qty: qty, note: X.str(r["비고"]) });
       });
       return {

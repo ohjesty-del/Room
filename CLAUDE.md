@@ -40,6 +40,7 @@
    - `easyLedger.journal.accounts` — 일반분개장 추가 계정과목
    - `easyLedger.vatInputs` — 부가가치세 신고서 직접 입력 칸 (신고 기간별, 아래 4번 참고)
    - `easyLedger.altMoves` — 대체입출고 (`{ seq: { "YYYY-MM": 마지막 순번 }, moves: [ { id, code, date, dir: "in"|"out", altType, itemCode, qty, note } ] }`)
+   - `easyLedger.closing` — 마감일 (아래 "마감" 참고)
    - `easyLedger.items` — 품목 등록 (`{ items: [ { id, code, group, name } ] }`)
    - `easyLedger.workOrders` — 작업지시서 (`{ seq: { "YYYY-MM": 마지막 순번 }, orders: [ { id, code, date, pkind, pcode, product, qty, unit, lines: [ { kind, code, name, qty, unit, note } ] } ] }`, `pcode`·`code`는 품목코드(선택), 있으면 `product`·`name`은 저장하지 않음)
    - 새 데이터가 필요하면 `easyLedger.`로 시작하는 새 이름을 만들고, 이 목록과 `ledger-sync.js`의 `KEYS`에 적어요.
@@ -56,6 +57,13 @@
 - **모든 화면의 구성을 통일**해요. 같은 기능은 같은 모양·같은 자리로 (사용자 피로도를 줄이기 위해).
 - **기간 선택은 반드시 `LedgerSync.periodBar(요소, { mode, onChange })`** 를 써요: 1줄 월별·분기별·연간 + ◀ ▶ + 오늘로, 2줄 "기간 직접 입력 [시작일] ~ [종료일]". 화면마다 따로 만들지 않아요. 신고 기간처럼 버튼이 다른 화면은 `LedgerSync.rangeRow`로 같은 모양의 직접 입력 줄을 붙여요 (vat.html).
 - **꼭 필요한 정보만** 보여줘요. 건수(몇 건인지), 의미 없는 요약 카드처럼 판단에 쓰이지 않는 정보는 넣지 않아요. 금액·수량·해야 할 일처럼 쓰이는 정보 위주로.
+
+## 마감 (사용자 요청 — 일반분개장·매입매출장·재고수불리스트)
+- 세 화면 공통 메뉴 오른쪽에 **🔓 마감 / 🔒 YYYY.MM.DD까지 마감** 버튼: `LedgerSync.closingTools({ book, note, onChange })`. 원본 `easyLedger.closing` = `{ journal|easy|inventory: { date, history: [ { date, at } ] } }`. 판단은 `LedgerSync.isClosed(장부, 날짜)` / `closedDate(장부)`.
+- **마감일을 포함해 그 이전 날짜의 자료는 추가·수정·삭제 불가** (엑셀 업로드 포함). 마감일은 앞으로만 늘릴 수 있고, "마감 취소"는 바로 앞 마감일로 되돌림.
+- 일반분개장(`journal`): 전표 일자 기준. 자동 전표 삭제·완료취소는 일반분개장 마감 + 원본 매입매출장 거래의 매입매출장 마감도 확인.
+- 매입매출장(`easy`): 거래일·작성일자(bookDate)·외상 완료일 중 하나라도 마감일 이전이면 그 거래 잠김. **예외: 미발행 거래의 세금계산서 발행 처리**(다른 칸 그대로, 작성일자가 마감일 뒤)는 허용("발행" 버튼). 외상 완료 표시는 완료일(오늘)이 마감 뒤면 가능. 마감이 있으면 백업 불러오기 막음.
+- 재고수불리스트(`inventory`): 그날까지의 수불 수량을 고정 — 대체입출고(일자), **작업지시서(지시일, closing.html)**, **매입매출장 거래(거래일, index.html)**도 잠금. 품목 등록은 마감과 무관.
 
 ## 엑셀 양식·업로드 (사용자 요청 — 앞으로 만드는 화면도 모두 적용)
 - **모든 화면**은 공통 메뉴 오른쪽에 **📥 엑셀 양식 / 📤 엑셀 업로드** 버튼을 둬요: `LedgerSync.excelTools({ file, sheets, refs, upload, replace? })` (ledger-sync.js). 화면마다 따로 만들지 않아요. 외부 라이브러리 없이 .xlsx를 직접 쓰고 읽어요 (읽기는 브라우저 `DecompressionStream`, .csv도 됨). `.xls`(옛 형식)는 안내만.
