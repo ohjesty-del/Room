@@ -250,7 +250,7 @@
       <button class="buy" data-type="buy">📦 매입 (상품·원재료·부재료)</button>
     </div>
     <p class="note" style="margin-top:0">
-      입력한 거래는 <b>세금계산서 미발행</b>·<b>외상</b>으로 저장돼요. 월 마감 때 아래 목록에서 체크하고 <b>발행일</b>을 정해 <b>발행 처리</b>하면 그날 매출·매입이 돼요.<br>
+      입력한 거래는 <b>세금계산서 미발행</b>·<b>외상</b>으로 저장돼요. 월 마감 때 아래 목록에서 체크하고 <b>발행일</b>을 정해 <b>발행 처리</b>하면 그날 매출·매입이 되고, <b>일반분개장에 전표가 자동으로</b> 만들어져요 (매출채권·매입채무는 일반분개장 🤝 거래처원장에서 거래처별로 확인).<br>
       매입매출장에는 <b>재고 거래</b>만 입력해요. 인건비, 월세, 공과금, 카드 경비, 이자처럼 그 밖의 거래는
       <a href="journal.html"><b>📘 일반분개장</b></a>에서 전표로 입력하세요.
     </p>
@@ -313,11 +313,6 @@
       <button data-tab="all" class="on">전체 내역</button>
       <button data-tab="sale">매출만</button>
       <button data-tab="buy">매입만</button>
-      <button data-tab="credit">받을 돈·줄 돈 <span class="badge" id="creditBadge">0</span></button>
-    </div>
-    <div id="creditSummary" class="cards" style="grid-template-columns: repeat(2, 1fr); display:none">
-      <div class="card sales"><div class="t">받을 돈 (외상 매출)</div><div class="v" id="sumReceivable">0원</div></div>
-      <div class="card cost"><div class="t">줄 돈 (외상 매입)</div><div class="v" id="sumPayable">0원</div></div>
     </div>
     <div class="issue-bar" id="issueBar">
       <span class="sel">선택한 거래 <b class="cnt">0</b></span>
@@ -333,7 +328,7 @@
             <th class="chk"><input type="checkbox" class="chk-all" aria-label="모두 선택"></th>
             <th>채번코드</th><th>거래일</th><th>구분</th><th>거래처</th><th>분류</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
-            <th>세금계산서</th><th>대금</th><th>메모</th><th></th>
+            <th>세금계산서</th><th>메모</th><th></th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -380,14 +375,6 @@
         <select id="lvCat"></select>
       </div>
       <div>
-        <label for="lvPay">대금</label>
-        <select id="lvPay">
-          <option value="">전체</option>
-          <option value="open">외상 (미완료)</option>
-          <option value="done">완료 (받음·지급함)</option>
-        </select>
-      </div>
-      <div>
         <label for="lvInv">세금계산서</label>
         <select id="lvInv">
           <option value="">전체</option>
@@ -400,7 +387,6 @@
       <div><div class="t">공급가액 합계</div><div class="v" id="lvSupply">0원</div></div>
       <div><div class="t">부가세 합계</div><div class="v" id="lvVat">0원</div></div>
       <div><div class="t">합계금액</div><div class="v" id="lvTotal">0원</div></div>
-      <div><div class="t" id="lvOpenT">아직 안 받은 돈</div><div class="v" id="lvOpen">0원</div></div>
     </div>
     <div class="issue-bar" id="lvIssueBar">
       <span class="sel">선택한 거래 <b class="cnt">0</b></span>
@@ -416,7 +402,7 @@
             <th class="chk lv-act"><input type="checkbox" class="chk-all" aria-label="모두 선택"></th>
             <th>채번코드</th><th>거래일</th><th>거래처</th><th>분류</th><th>품목명</th><th class="num">수량</th>
             <th class="num">공급가액</th><th class="num">부가세</th><th class="num">합계</th>
-            <th>세금계산서</th><th>대금</th><th>메모</th><th class="lv-act"></th>
+            <th>세금계산서</th><th>메모</th><th class="lv-act"></th>
           </tr>
         </thead>
         <tbody id="lvRows"></tbody>
@@ -592,18 +578,11 @@
     return '<span class="tag issued">발행</span> ' + escapeHtml(e.invDate || e.date);
   }
   function invText(e) { return !hasInvoice(e.evidence) ? (EVIDENCE[e.evidence] || "") : isPending(e) ? "미발행" : "발행 " + (e.invDate || e.date); }
-  // 대금 칸: 외상(아직) / 받음·지급함. 예전에 계좌이체·카드·현금으로 입력한 거래는 그 이름
-  function payCellHtml(e) {
-    if (e.pay !== "credit") return escapeHtml(PAY[e.pay] || "");
-    return e.settled ? '<span class="tag">' + (e.type === "sale" ? "받음" : "지급함") + "</span>" : '<span class="tag credit">외상</span>';
-  }
-  function payText(e) { return e.pay !== "credit" ? (PAY[e.pay] || "") : e.settled ? (e.type === "sale" ? "받음" : "지급함") : "외상"; }
   // 입력 화면에서 쓰는 증빙: 새 거래는 세금계산서, 고치는 거래는 원래 증빙 그대로
   function formEvidence() {
     var e = editingId ? state.entries.find(function (x) { return x.id === editingId; }) : null;
     return e ? e.evidence : "tax";
   }
-  var PAY = { transfer: "계좌이체", card: "카드", cash: "현금", credit: "외상" };
   var KIND = { corp: "법인사업자", indiv: "개인사업자" };
   var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
 
@@ -875,17 +854,6 @@
     toast("지웠어요");
   }
 
-  function settleEntry(id) {
-    var e = state.entries.find(function (x) { return x.id === id; });
-    if (!e) return;
-    if (e.settled ? closedOn(e.settledDate) : closedOn(todayStr())) { toast(closedText() + " 외상 완료 표시를 바꿀 수 없어요"); return; }
-    e.settled = !e.settled;
-    // 분개장에 '대금 받음/지급' 전표를 만들 때 쓰는 날짜
-    e.settledDate = e.settled ? todayStr() : null;
-    save();
-    render();
-    toast(e.settled ? (e.type === "sale" ? "받음으로 표시했어요" : "지급함으로 표시했어요") : "다시 외상으로 돌렸어요");
-  }
 
 
   // ---------- 세금계산서 발행 처리 (목록에서 체크 → 발행일 → 발행 처리) ----------
@@ -969,48 +937,25 @@
 
     var list = state.entries.filter(inPeriod);
 
-    // 외상 개수 (기간 상관없이 전체)
-    var openCredit = state.entries.filter(function (e) { return e.pay === "credit" && !e.settled; });
-    $("creditBadge").textContent = openCredit.length;
-    $("creditBadge").style.display = openCredit.length ? "" : "none";
-
     // 탭
     document.querySelectorAll("#listTabs button").forEach(function (x) {
       x.classList.toggle("on", x.dataset.tab === listTab);
     });
 
-    var rows;
-    if (listTab === "credit") {
-      // 외상은 기간과 상관없이 전부 보여준다 (지난달 외상도 받아야 하니까)
-      rows = state.entries.filter(function (e) { return e.pay === "credit"; });
-      var rec = 0, payb = 0;
-      rows.forEach(function (e) {
-        if (e.settled) return;
-        if (e.type === "sale") rec += e.total; else payb += e.total;
-      });
-      $("sumReceivable").textContent = won(rec);
-      $("sumPayable").textContent = won(payb);
-      $("creditSummary").style.display = "grid";
-      $("listNote").textContent = "외상 거래는 기간과 상관없이 모두 보여요. 돈을 받거나 주셨으면 '완료' 버튼을 누르세요.";
-    } else {
-      rows = list.filter(function (e) { return listTab === "all" || e.type === listTab; });
-      $("creditSummary").style.display = "none";
-      $("listNote").textContent = periodText() + " 내역";
-    }
+    // 받을 돈·줄 돈(채권·채무)은 일반분개장 🤝 거래처원장에서 거래처별로 봐요 (사용자 요청으로 여기서는 뺌)
+    var rows = list.filter(function (e) { return listTab === "all" || e.type === listTab; });
+    $("listNote").textContent = periodText() + " 내역";
 
     rows.sort(function (a, b) { return byDateCode(b, a); }); // 최근 것이 위로
 
     var tbody = $("rows");
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="13" class="empty">' +
-        (listTab === "credit" ? "외상 거래가 없어요." : "이 기간에는 아직 거래가 없어요. 위에서 첫 거래를 입력해 보세요!") +
+      tbody.innerHTML = '<tr><td colspan="12" class="empty">' +
+        "이 기간에는 아직 거래가 없어요. 위에서 첫 거래를 입력해 보세요!" +
         "</td></tr>";
     } else {
       tbody.innerHTML = rows.map(function (e) {
         var cls = e.type === "sale" ? "sale" : "buy";
-        var settleBtn = e.pay === "credit"
-          ? '<button class="small" data-act="settle" data-id="' + e.id + '">' + (e.settled ? "되돌리기" : "완료") + "</button> "
-          : "";
         return chkRow(e) +
           '<td class="code">' + escapeHtml(e.code || "") + "</td>" +
           "<td>" + escapeHtml(e.date) + "</td>" +
@@ -1023,9 +968,8 @@
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
           "<td>" + invDateCell(e) + "</td>" +
-          "<td>" + payCellHtml(e) + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
-          "<td>" + settleBtn +
+          "<td>" +
           (entryLocked(e) ? '<span class="tag" title="' + escapeHtml(closedText()) + ' 고칠 수 없어요 (마감 취소 후 가능)">🔒 마감</span>' :
           '<button class="small" data-act="edit" data-id="' + e.id + '">수정</button> ' +
           '<button class="small danger" data-act="del" data-id="' + e.id + '">삭제</button>') + "</td>" +
@@ -1072,7 +1016,7 @@
     $("viewList").hidden = v === "main";
     if (v !== "main") {
       $("lvSearch").value = "";
-      $("lvPay").value = ""; $("lvInv").value = "";
+      $("lvInv").value = "";
       $("lvCat").dataset.type = ""; // 분류 목록 새로 만들기
     }
     render();
@@ -1083,14 +1027,12 @@
   function listViewRows() {
     var q = $("lvSearch").value.trim().toLowerCase();
     var cat = $("lvCat").value;
-    var pay = $("lvPay").value, inv = $("lvInv").value;
+    var inv = $("lvInv").value;
     return state.entries.filter(function (e) {
       if (inv === "pending" && !isPending(e)) return false;
       if (inv === "issued" && (!hasInvoice(e.evidence) || isPending(e))) return false;
       if (e.type !== view || !inPeriod(e)) return false;
       if (cat && e.category !== cat) return false;
-      if (pay === "open" && (e.pay !== "credit" || e.settled)) return false;
-      if (pay === "done" && e.pay === "credit" && !e.settled) return false;
       if (q && ((e.partner || "") + " " + (e.memo || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(byCode);
@@ -1116,21 +1058,18 @@
     }
 
     var rows = listViewRows();
-    var sup = 0, vat = 0, tot = 0, open = 0;
+    var sup = 0, vat = 0, tot = 0;
     rows.forEach(function (e) {
       if (isPending(e)) return; // 미발행은 아직 매출·매입이 아니라 합계에서 빼요
       sup += e.supply; vat += e.vat; tot += e.total;
-      if (e.pay === "credit" && !e.settled) open += e.total;
     });
     $("lvSupply").textContent = won(sup);
     $("lvVat").textContent = won(vat);
     $("lvTotal").textContent = won(tot);
-    $("lvOpenT").textContent = isSale ? "아직 안 받은 돈 (외상)" : "아직 안 준 돈 (외상)";
-    $("lvOpen").textContent = won(open);
 
     var cls = isSale ? "sale" : "buy";
     if (!rows.length) {
-      $("lvRows").innerHTML = '<tr><td colspan="14" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
+      $("lvRows").innerHTML = '<tr><td colspan="13" class="empty">' + periodText() + "에 조건에 맞는 " + (isSale ? "매출" : "매입") + "이 없어요.</td></tr>";
       $("lvFoot").innerHTML = "";
     } else {
       $("lvRows").innerHTML = rows.map(function (e, i) {
@@ -1146,7 +1085,6 @@
           '<td class="num">' + num(e.vat) + "</td>" +
           '<td class="num amt-' + cls + '">' + num(e.total) + "</td>" +
           "<td>" + invDateCell(e) + "</td>" +
-          "<td>" + payCellHtml(e) + "</td>" +
           '<td class="memo" title="' + escapeHtml(e.memo) + '">' + escapeHtml(e.memo || "") + "</td>" +
           '<td class="lv-act">' + (entryLocked(e) ? '<span class="tag">🔒 마감</span>' :
             '<button class="small" data-act="edit" data-id="' + e.id + '">수정</button>') + "</td>" +
@@ -1154,7 +1092,7 @@
       }).join("");
       $("lvFoot").innerHTML = '<tr><td class="lv-act"></td><td colspan="6">합계' + (rows.some(isPending) ? " (미발행 제외)" : "") + "</td>" +
         '<td class="num">' + num(sup) + '</td><td class="num">' + num(vat) + '</td><td class="num amt-' + cls + '">' + num(tot) + "</td>" +
-        '<td colspan="4"></td></tr>';
+        '<td colspan="3"></td></tr>';
     }
     shownIds.lv = rows.map(function (e) { return e.id; });
     renderIssueBar("lvIssueBar", "lv");
@@ -1168,17 +1106,17 @@
     var rows = listViewRows();
     if (!rows.length) { toast("내보낼 거래가 없어요"); return; }
     var isSale = view === "sale";
-    var head = ["채번코드", "거래일", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "세금계산서", "대금", "메모"];
+    var head = ["채번코드", "거래일", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "세금계산서", "메모"];
     var lines = [head.join(",")];
     var sup = 0, vat = 0, tot = 0;
     rows.forEach(function (e) {
       if (!isPending(e)) { sup += e.supply; vat += e.vat; tot += e.total; }
       lines.push([
         e.code, e.date, e.partner, e.category, e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total,
-        invText(e), payText(e), e.memo
+        invText(e), e.memo
       ].map(csvCell).join(","));
     });
-    lines.push(["", "합계", "", "", "", "", "", sup, vat, tot, "", "", ""].map(csvCell).join(","));
+    lines.push(["", "합계", "", "", "", "", "", sup, vat, tot, "", ""].map(csvCell).join(","));
     var name = (isSale ? "매출리스트_" : "매입리스트_") + periodText().replace(/\s/g, "");
     download(name + ".csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
     toast("엑셀 파일을 받았어요");
@@ -1231,12 +1169,12 @@
   function exportCsv() {
     var rows = state.entries.filter(inPeriod).sort(byDateCode);
     if (!rows.length) { toast("이 기간에는 내보낼 거래가 없어요"); return; }
-    var head = ["채번코드", "거래일", "구분", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "세금계산서", "대금", "메모"];
+    var head = ["채번코드", "거래일", "구분", "거래처", "분류", "품목명", "수량", "단위", "공급가액", "부가세", "합계", "세금계산서", "메모"];
     var lines = [head.join(",")];
     rows.forEach(function (e) {
       lines.push([
         e.code, e.date, e.type === "sale" ? "매출" : "매입", e.partner, e.category,
-        e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, invText(e), payText(e), e.memo
+        e.item || "", e.qty || "", e.unit || "", e.supply, e.vat, e.total, invText(e), e.memo
       ].map(csvCell).join(","));
     });
     // \uFEFF: 엑셀에서 한글이 깨지지 않게 하는 표시
@@ -1295,7 +1233,7 @@
   document.querySelectorAll("#viewNav button").forEach(function (b) {
     b.addEventListener("click", function () { setView(b.dataset.view); });
   });
-  ["lvSearch", "lvCat", "lvPay", "lvInv"].forEach(function (id) {
+  ["lvSearch", "lvCat", "lvInv"].forEach(function (id) {
     $(id).addEventListener(id === "lvSearch" ? "input" : "change", renderListView);
   });
   $("lvCsv").addEventListener("click", exportListCsv);
@@ -1314,7 +1252,6 @@
     var id = btn.dataset.id;
     if (btn.dataset.act === "edit") startEdit(id);
     else if (btn.dataset.act === "del") deleteEntry(id);
-    else if (btn.dataset.act === "settle") settleEntry(id);
   });
 
   document.querySelectorAll("#listTabs button").forEach(function (b) {
@@ -1370,7 +1307,7 @@
   // ---------- 시작 ----------
   $("fDate").value = todayStr();
   // ---------- 마감 버튼 (ledger-sync.js 공통, 공통 메뉴 오른쪽) ----------
-  LedgerSync.closingTools({ book: "easy", note: "거래일·세금계산서 발행일·외상 완료일 중 하나라도 마감일 이전이면 그 거래는 잠겨요. 단, 미발행 거래의 세금계산서 발행 처리(목록에서 체크, 발행일이 마감일 뒤)는 할 수 있어요.",
+  LedgerSync.closingTools({ book: "easy", note: "거래일·세금계산서 발행일 중 하나라도 마감일 이전이면 그 거래는 잠겨요. 단, 미발행 거래의 세금계산서 발행 처리(목록에서 체크, 발행일이 마감일 뒤)는 할 수 있어요.",
     onChange: function () { if (editingId) { var e = state.entries.find(function (x) { return x.id === editingId; }); if (e && entryLocked(e)) resetForm(); } render(); } });
 
   // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
@@ -1434,7 +1371,7 @@
         if (supply == null || isNaN(supply) || supply <= 0) bad("공급가액을 0보다 큰 숫자로 적어 주세요");
         var vat = X.num(r["부가세액"]);
         if (vat != null && (isNaN(vat) || vat < 0)) bad("부가세액은 숫자로 적어 주세요 (비우면 10% 자동)");
-        var pay = "credit"; // 대금은 외상으로 잡고, 받거나 주면 '완료'로 표시
+        var pay = "credit"; // 대금은 외상(매출채권·매입채무)으로 잡아요. 받고 준 돈은 일반분개장에서
         var qty = X.num(r["수량"]);
         if (qty != null && (isNaN(qty) || qty < 0)) bad("수량은 숫자로 적어 주세요");
         var code = X.str(r["품목코드"]), cat = X.str(r["분류"]), it = null;

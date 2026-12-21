@@ -219,10 +219,6 @@
   <div id="tab-closing" hidden>
   <div class="warn" id="kindWarn" hidden></div>
 
-  <div class="cards">
-    <div class="card orange"><div class="t">받을 돈 (외상 미완료)</div><div class="v" id="kRec">0원</div><div class="s" id="kRecS"></div></div>
-    <div class="card red"><div class="t">줄 돈 (외상 미완료)</div><div class="v" id="kPay">0원</div><div class="s" id="kPayS"></div></div>
-  </div>
 
   <section class="panel">
     <h2 id="stepTitle">결산 순서</h2>
@@ -324,21 +320,11 @@
 
     var y = String(year);
 
-    // 외상 미완료 (이 연도 이전에 생긴 것까지, 아직 정리 안 된 것)
-    var rec = 0, pay = 0, recN = 0, payN = 0;
-    easy.entries.forEach(function (e) {
-      var bd = LedgerSync.bookDate(e);
-      if (e.pay !== "credit" || e.settled || !bd || bd.slice(0, 4) > y) return;
-      if (e.type === "sale") { rec += +e.total || 0; recN++; } else { pay += +e.total || 0; payN++; }
-    });
-    $("kRec").textContent = won(rec); $("kRecS").textContent = y + "년 말까지 생긴 외상";
-    $("kPay").textContent = won(pay); $("kPayS").textContent = y + "년 말까지 생긴 외상";
-
     var steps = [
       ["거래 입력 마감", '<a href="index.html">매입매출장</a> · <a href="journal.html">일반분개장</a>',
         "입력이 끝났는지 확인"],
-      ["외상(받을 돈·줄 돈) 정리 확인", '<a href="index.html">매입매출장</a>',
-        (recN + payN) ? "정리 안 된 외상이 있어요" : "모두 정리됨"],
+      ["매출채권·매입채무 잔액 확인", '<a href="journal.html">일반분개장 → 🤝 거래처원장</a>',
+        "외상매출금(108)·외상매입금(251) 거래처별 잔액 확인"],
       ["재고 실사 · 기말 재고 확정", '<a href="inventory.html#count">재고 관리 → 📋 실사등록</a> · <a href="inventory.html#adjust">⚖️ 재고조정</a>', "실사수량 등록 후 차이를 재고조정으로 반영 (단가는 보완 예정)"],
       ["원가계산 · 매출원가 확정", '<a href="#cost">원가계산 탭</a> · <a href="#cost-wo">작업지시서</a>',
         "준비 중"],
