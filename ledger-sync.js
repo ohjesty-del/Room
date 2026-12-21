@@ -135,6 +135,14 @@
       "body .viewnav button.on,body .viewnav button[aria-pressed=true],body .subtabs button.on,body .tabs button.on{font-weight:700}" +
       "body .tabs button small{font-size:11px}" +
       "body .formbar .more,body .formbar .more select{font-size:13px}" +
+      // 입력칸·버튼도 모두 13px, 박스는 글씨에 맞게 (사용자 요청). :not(#ledgerNav *)는 화면별 CSS보다 우선하게 하려는 것 (:where는 우선순위를 더하지 않음)
+      "body :where(button,select,textarea,input:not([type=checkbox]):not([type=radio]):not(.vin)):not(#ledgerNav *){font-size:13px;line-height:1.4;border-radius:6px}" +
+      "body :where(button):not(#ledgerNav *){padding:6px 10px;min-height:0;height:auto}" +
+      "body :is(button.small,button.sm,.btn.sm):not(#ledgerNav *){padding:3px 8px}" +
+      "body :where(select,textarea,input:not([type=checkbox]):not([type=radio]):not(.vin)):not(#ledgerNav *){padding:6px 8px;min-height:0}" +
+      "body :where(select,input:not([type=checkbox]):not([type=radio]):not(.vin)):not(#ledgerNav *){height:32px;box-sizing:border-box}" +
+      "body :is(.lp-seg button,.seg button):not(#ledgerNav *){border-radius:0}" +
+      "body .codebox{font-size:13px;line-height:1.4;padding:6px 8px;min-height:32px;box-sizing:border-box;border-radius:6px}" +
       "@media print{#ledgerNav{display:none}}";
     document.head.appendChild(css);
     var nav = document.createElement("nav");
