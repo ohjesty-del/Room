@@ -33,6 +33,13 @@
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.on { background: var(--text); color: #fff; border-color: var(--text); }
   .filters { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 12px; }
+  .codeq { display: flex; gap: 6px; align-items: center; }
+  .codeq input { flex: 1; min-width: 0; }
+  .codeq-info { font-size: 12px; color: var(--muted); margin-top: 4px; min-height: 16px; }
+  .codeq-info.err { color: var(--red, #d64545); }
+  .hint-in { font-weight: 400; font-size: 11px; color: var(--muted); }
+  tr.carry td { background: #f6f8fb; font-weight: 600; }
+  td.bal { font-weight: 700; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
   .card { border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); background: var(--card); }
   .card .t { font-size: 15px; color: var(--muted); }
@@ -241,8 +248,13 @@
     <div class="tabs" id="groupTabs"></div>
     <div class="filters">
       <div>
-        <label for="typeSel">수불구분</label>
-        <select id="typeSel"></select>
+        <label for="codeQ">품목코드 조회 <span class="hint-in">코드를 넣으면 그 품목의 수불부만 보여요</span></label>
+        <div class="codeq">
+          <input type="text" id="codeQ" list="codeQList" autocomplete="off" placeholder="예: RM-001 (비우면 전체)">
+          <button type="button" class="small" id="codeQClear" hidden>전체 보기</button>
+        </div>
+        <datalist id="codeQList"></datalist>
+        <div class="codeq-info" id="codeQInfo"></div>
       </div>
       <div>
         <label for="search">품목명·번호·거래처 검색</label>
@@ -255,7 +267,7 @@
         <thead>
           <tr>
             <th>일자</th><th>근거 번호</th><th>출처</th><th>수불구분</th><th>품목구분</th><th>품목명</th>
-            <th class="num">입고수량</th><th class="num">출고수량</th><th>단위</th><th class="num">금액(공급가액)</th><th>거래처·비고</th><th></th>
+            <th class="num">입고수량</th><th class="num">출고수량</th><th class="num bal" hidden>재고수량</th><th>단위</th><th class="num">금액(공급가액)</th><th>거래처·비고</th><th></th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -442,35 +454,48 @@
       return '<button data-g="' + esc(g) + '"' + (groupTab === g ? ' class="on"' : "") + ">" + esc(g) + "</button>";
     })).join("");
 
-    // 수불구분 선택 (처음 한 번)
-    var ts = $("typeSel");
-    if (!ts.options.length) {
-      ts.innerHTML = '<option value="">전체</option><optgroup label="정상입고">' +
-        TYPES.filter(function (x) { return x.dir === "in"; }).map(function (x) { return '<option value="' + x.id + '">' + x.name + "</option>"; }).join("") +
-        '</optgroup><optgroup label="정상출고">' +
-        TYPES.filter(function (x) { return x.dir === "out"; }).map(function (x) { return '<option value="' + x.id + '">' + x.name + "</option>"; }).join("") +
-        "</optgroup>";
-    }
+    // 품목코드 조회 (사용자 요청): 코드를 넣으면 그 품목(품목구분+품목명, 품목별 집계와 같은 기준)의 수불부만
+    //   맨 위 전기이월(기간 시작 전 입고−출고) + 줄마다 재고수량(누계). 수불구분 선택 메뉴는 사용자 요청으로 뺌.
+    $("codeQList").innerHTML = LedgerSync.itemList().map(function (x) { return '<option value="' + esc(x.code) + '">' + esc(x.group + " · " + x.name) + "</option>"; }).join("");
+    var cq = $("codeQ").value.trim(), cit = cq ? itemByCode(cq) : null;
+    $("codeQClear").hidden = !cq;
+    $("codeQInfo").className = "codeq-info" + (cq && !cit ? " err" : "");
+    $("codeQInfo").textContent = !cq ? "" : cit ? cit.group + " · " + cit.name + " 수불부" : "등록되지 않은 품목코드예요 (🏷️ 품목 등록에서 확인)";
+    $("groupTabs").style.display = cit ? "none" : ""; // 코드로 조회할 때는 품목구분 탭이 필요 없어요
+    document.querySelectorAll("#sub-list th.bal").forEach(function (th) { th.hidden = !cit; th.style.display = cit ? "" : "none"; });
 
-    var type = ts.value, q = $("search").value.trim().toLowerCase();
+    var q = $("search").value.trim().toLowerCase();
     var rows = all.filter(function (m) {
-      if (groupTab && m.group !== groupTab) return false;
-      if (type && m.type !== type) return false;
+      if (cq) { if (!cit || m.group !== cit.group || m.name !== cit.name) return false; }
+      else if (groupTab && m.group !== groupTab) return false;
       if (q && (m.name + " " + m.ref + " " + m.who).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    $("listTitle").textContent = "수불 내역 · " + periodText() + (groupTab ? " · " + groupTab : "") + (type ? " · " + TYPE_BY[type].name : "");
+    // 전기이월: 기간 시작 전날까지의 입고 − 출고 (같은 품목)
+    var carry = 0;
+    if (cit) {
+      var f = range().from, dd = new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10) - 1);
+      var prev = dd.getFullYear() + "-" + pad(dd.getMonth() + 1) + "-" + pad(dd.getDate());
+      moves({ from: "0000-00-00", to: prev }).forEach(function (m) {
+        if (m.group === cit.group && m.name === cit.name && m.qty) carry += TYPE_BY[m.type].dir === "in" ? m.qty : -m.qty;
+      });
+    }
+    $("listTitle").textContent = cit ? "수불부 · " + cq + " " + cit.name + " · " + periodText() : "수불 내역 · " + periodText() + (groupTab ? " · " + groupTab : "");
 
     var noQty = rows.filter(function (m) { return !m.qty; }).length;
     $("noQtyWarn").hidden = !noQty;
     $("noQtyWarn").textContent = "수량이 비어 있는 매입매출장 거래가 있어요. 매입매출장에서 품목명·수량을 넣으면 수불 수량에 더해져요.";
     renderAlt();
 
-    if (!rows.length) {
-      $("rows").innerHTML = '<tr><td colspan="12" class="empty">' + periodText() + "에는 조건에 맞는 입출고가 없어요.</td></tr>";
+    var COLS_N = cit ? 13 : 12, bal = carry;
+    var carryRow = cit ? '<tr class="carry"><td>' + esc(range().from) + '</td><td colspan="5">전기이월 (기간 시작 전 입고 − 출고)</td><td></td><td></td><td class="num bal">' + fmtQty(carry) + '</td><td colspan="4"></td></tr>' : "";
+    if (cq && !cit) {
+      $("rows").innerHTML = '<tr><td colspan="12" class="empty">등록되지 않은 품목코드예요. 🏷️ 품목 등록에 있는 코드를 넣어 주세요.</td></tr>';
+    } else if (!rows.length) {
+      $("rows").innerHTML = carryRow + '<tr><td colspan="' + COLS_N + '" class="empty">' + periodText() + "에는 조건에 맞는 입출고가 없어요.</td></tr>";
     } else {
       var tIn = {}, tOut = {};
-      $("rows").innerHTML = rows.map(function (m) {
+      $("rows").innerHTML = carryRow + rows.map(function (m) {
         var t = TYPE_BY[m.type], isIn = t.dir === "in";
         if (m.qty) { var u = m.unit || "(단위 없음)"; if (isIn) tIn[u] = (tIn[u] || 0) + m.qty; else tOut[u] = (tOut[u] || 0) + m.qty; }
         return "<tr>" +
@@ -482,6 +507,7 @@
           "<td>" + (m.name ? esc(m.name) : '<span style="color:#b8c0c8">(품목명 없음)</span>') + "</td>" +
           '<td class="num' + (isIn && m.qty ? " in" : "") + '">' + (isIn && m.qty ? fmtQty(m.qty) : "") + "</td>" +
           '<td class="num' + (!isIn && m.qty ? " out" : "") + '">' + (!isIn && m.qty ? fmtQty(m.qty) : "") + "</td>" +
+          (cit ? '<td class="num bal">' + fmtQty(bal += (isIn ? 1 : -1) * (m.qty || 0)) + "</td>" : "") +
           "<td>" + esc(m.unit) + "</td>" +
           '<td class="num">' + (m.amount == null ? "" : num(m.amount)) + "</td>" +
           "<td>" + (m.pending ? '<span class="tag altin" title="세금계산서를 발행하면 매입매출장의 매출·매입이 돼요">세금계산서 미발행</span> ' : "") + esc(m.who) + "</td>" +
@@ -497,11 +523,13 @@
 
   // 품목별 집계 (품목구분 + 품목명 + 단위가 같으면 한 품목)
   function renderSummary(all) {
-    $("sumTitle").textContent = "품목별 수불 집계 · " + periodText() + (groupTab ? " · " + groupTab : "");
+    var cit = $("codeQ").value.trim() ? itemByCode($("codeQ").value.trim()) : null;
+    if ($("codeQ").value.trim()) all = cit ? all.filter(function (m) { return m.group === cit.group && m.name === cit.name; }) : [];
+    $("sumTitle").textContent = "품목별 수불 집계 · " + periodText() + (cit ? " · " + cit.code + " " + cit.name : groupTab ? " · " + groupTab : "");
     var map = {}, keys = [];
     all.forEach(function (m) {
       if (!m.qty) return;
-      if (groupTab && m.group !== groupTab) return;
+      if (!cit && groupTab && m.group !== groupTab) return;
       // 품목구분 + 품목명이 같으면 한 품목 (대체입출고는 단위가 없어서 단위로는 나누지 않아요)
       var k = m.group + "|" + m.name;
       if (!map[k]) { map[k] = { group: m.group, name: m.name, units: [], buy: 0, prodin: 0, altin: 0, prodout: 0, sale: 0, altout: 0 }; keys.push(k); }
@@ -1072,7 +1100,8 @@
     var bt = e.target.closest("button[data-g]");
     if (bt) { groupTab = bt.dataset.g; render(); }
   });
-  $("typeSel").addEventListener("change", render);
+  $("codeQ").addEventListener("input", render);
+  $("codeQClear").addEventListener("click", function () { $("codeQ").value = ""; render(); $("codeQ").focus(); });
   $("search").addEventListener("input", render);
 
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
