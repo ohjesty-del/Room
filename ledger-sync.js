@@ -9,7 +9,7 @@
         - easyLedger.v1                  매입매출장 (사업자 정보, 매출·매입 거래, 채번)
         - easyLedger.journal.entries     일반분개장에서 직접 입력한 전표
         - easyLedger.journal.accounts    일반분개장에서 추가한 계정과목
-        - easyLedger.workOrders          작업지시서 (원가계산·법인결산 > 원가계산 > 작업지시서)
+        - easyLedger.workOrders          작업지시서 (원가계산 > 작업지시서, cost.html)
    2) 다른 화면의 데이터가 필요하면 원본을 읽어서 그때그때 계산해요.
       (예: 일반분개장의 자동 전표, 매출·매입리스트)
    3) 어느 화면에서 고치든 원본을 고쳐요. 그러면 원본을 읽는 모든 화면이 따라 바뀌어요.
@@ -49,7 +49,8 @@
     { file: "index.html",     icon: "📒", name: "매입매출장",     desc: "재고 구입·판매" },
     { file: "inventory.html", icon: "📦", name: "재고 관리", desc: "품목·수불·실사·재고조정" },
     { file: "vat.html",       icon: "🧾", name: "부가가치세 신고", desc: "부가세 취합·신고서" },
-    { file: "closing.html",   icon: "📊", name: "원가계산·법인결산", desc: "제조·매출원가 계산, 결산 정리·재무제표" },
+    { file: "cost.html",      icon: "🏭", name: "원가계산",       desc: "원가 집계·작업지시서" },
+    { file: "closing.html",   icon: "📊", name: "법인결산",       desc: "결산 순서·정리·재무제표" },
     { file: "partners.html",  icon: "🤝", name: "거래처 관리",     desc: "거래처 등록·조회, 사업자등록상태조회" }
   ];
   var itemCache = { raw: undefined, map: {}, list: [] };
@@ -716,7 +717,7 @@
     // 매입매출장 거래 편집 화면 주소 (다른 화면에서 '매입매출장에서 수정' 링크에 써요)
     editUrl: function (entryId) { return "index.html#edit=" + encodeURIComponent(entryId); },
     // 작업지시서 수정 화면 주소
-    woEditUrl: function (orderId) { return "closing.html#cost-wo=" + encodeURIComponent(orderId); },
+    woEditUrl: function (orderId) { return "cost.html#wo=" + encodeURIComponent(orderId); },
     altEditUrl: function (moveId) { return "inventory.html#alt=" + encodeURIComponent(moveId); },
     // 실사등록 수정 화면 주소
     countEditUrl: function (countId) { return "inventory.html#count=" + encodeURIComponent(countId); },

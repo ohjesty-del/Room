@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>원가계산·법인결산 - 사업자 회계</title>
+<title>법인결산 - 사업자 회계</title>
 <style>
   :root {
     --bg: #f5f7fa; --card: #fff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
@@ -101,122 +101,15 @@
 <body>
 
 <header>
-  <h1>📊 원가계산·법인결산</h1>
+  <h1>📊 법인결산</h1>
   <div class="biz" id="bizLabel"></div>
 </header>
 
 <main>
   <div id="periodBar"></div>
-  <div class="tabs" id="tabs">
-    <button data-tab="cost">🏭 원가계산</button>
-    <button data-tab="closing">📊 법인결산</button>
-  </div>
-
-  <!-- 원가계산 -->
-  <div id="tab-cost" hidden>
-  <div class="subtabs" id="subtabs">
-    <button data-sub="sum">원가 집계</button>
-    <button data-sub="wo">📋 작업지시서</button>
-  </div>
-
-  <!-- 원가계산 > 원가 집계 -->
-  <div id="sub-sum">
-  <div class="cards">
-    <div class="card red"><div class="t">원재료 매입</div><div class="v" id="cRaw">0원</div><div class="s">매입매출장 · 공급가액</div></div>
-    <div class="card red"><div class="t">부재료 매입</div><div class="v" id="cSub">0원</div><div class="s">매입매출장 · 공급가액</div></div>
-    <div class="card orange"><div class="t">상품 매입</div><div class="v" id="cGoods">0원</div><div class="s">상품매출원가 계산 기초</div></div>
-    <div class="card blue"><div class="t">제품·반제품 매출</div><div class="v" id="cProd">0원</div><div class="s">매입매출장 · 공급가액</div></div>
-  </div>
-
-  <section class="panel">
-    <h2 id="monthTitle">월별 재료·상품 입고와 매출</h2>
-    <div class="table-wrap"><table>
-      <thead><tr><th>월</th><th class="num">원재료 매입</th><th class="num">부재료 매입</th><th class="num">상품 매입</th>
-        <th class="num">상품매출</th><th class="num">제품매출</th><th class="num">반제품매출</th></tr></thead>
-      <tbody id="monthRows"></tbody>
-    </table></div>
-    <p class="note">매입매출장의 재고 거래를 읽어서 계산해요. 거래를 고치면 이 표도 바로 바뀌어요. 자세한 입출고는 <a href="inventory.html">재고 관리</a>에서 보세요.</p>
-  </section>
-
-  <section class="panel">
-    <h2>원가계산 순서 (앞으로 보완할 내용)</h2>
-    <div class="todo">
-      1. 재료비 = 기초 재료 재고 + 당기 재료 매입(위 표) − 기말 재료 재고 (재고 관리 수량·단가와 연동)<br>
-      2. 노무비·제조경비 집계 (일반분개장에 제조원가 계정을 추가해 연동)<br>
-      3. 당기총제조원가 → 기초·기말 재공품 반영 → 당기제품제조원가 (제조원가명세서)<br>
-      4. 매출원가 = 기초 재고 + 당기 매입(또는 제조원가) − 기말 재고 (상품·제품)<br>
-      5. 원가 계산 방법 선택 (선입선출법, 총평균법, 이동평균법 등)
-    </div>
-  </section>
-  </div>
-
-  <!-- 원가계산 > 작업지시서 -->
-  <div id="sub-wo" hidden>
-    <!-- 입력·수정 -->
-    <section class="panel" id="woFormPanel">
-      <h2 id="woFormTitle">작업지시서 입력</h2>
-      <div class="wo-grid">
-        <div><label for="woDate">지시일</label><input type="date" id="woDate"></div>
-        <div><label for="woKind">제품구분</label>
-          <select id="woKind"><option value="prod">제품</option><option value="semi">반제품</option><option value="wip">재공품</option></select></div>
-        <div><label for="woPcode">품목코드 <span class="wo-hint" id="woPcodeHint"></span></label><input type="text" id="woPcode" list="woCodeListP" autocomplete="off" placeholder="품목 등록에서"></div>
-        <div><label for="woProduct">제품명</label><input type="text" id="woProduct" list="woNameList" placeholder="예: 딸기잼 500g"></div>
-        <div><label for="woQty">생산량</label><input type="text" id="woQty" inputmode="decimal" placeholder="예: 1,000"></div>
-        <div><label for="woUnit">단위</label><input type="text" id="woUnit" list="woUnitList" placeholder="예: 개"></div>
-      </div>
-      <h3>투입 자재</h3>
-      <div class="table-wrap"><table id="woLineTable">
-        <thead><tr><th class="num">줄</th><th style="width:130px">자재 구분</th><th style="width:150px">품목코드</th><th>자재명</th><th style="width:130px">투입량</th><th style="width:90px">단위</th><th>비고</th><th></th></tr></thead>
-        <tbody id="woLineRows"></tbody>
-      </table></div>
-      <div style="margin-top:8px"><button id="woAddLine">+ 자재 줄 추가</button></div>
-      <datalist id="woNameList"></datalist>
-      <datalist id="woCodeListP"></datalist>
-      <datalist id="woCodeListM"></datalist>
-      <datalist id="woUnitList"><option value="개"><option value="kg"><option value="g"><option value="L"><option value="mL"><option value="장"><option value="세트"><option value="박스"><option value="m"></datalist>
-      <div class="form-actions">
-        <span class="wo-msg" id="woMsg"></span>
-        <button id="woCancel" hidden>수정 취소</button>
-        <button class="primary" id="woSave">+ 작업지시서 저장</button>
-      </div>
-      <p class="note">자재 구분은 <b>원재료·부재료</b>뿐 아니라, 앞 작업에서 만든 <b>반제품·재공품</b>도 고를 수 있어요. 자재명이 비어 있는 줄은 저장하지 않아요.</p>
-    </section>
-
-    <!-- 리스트 -->
-    <section class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-        <h2 id="woListTitle" style="margin:0">작업지시서 리스트</h2>
-        <button id="woCsv">📊 엑셀(CSV)로 내보내기</button>
-      </div>
-      <div class="wo-filter">
-        <div><label for="woSearch">검색 (채번코드·제품명·자재명)</label><input type="text" id="woSearch" placeholder="예: 딸기잼"></div>
-      </div>
-      <div class="table-wrap"><table id="woTable">
-        <thead><tr>
-          <th>채번코드</th><th>지시일</th><th>제품구분</th><th>제품명</th><th class="num">생산량</th>
-          <th class="num">줄</th><th>자재 구분</th><th>자재명</th><th class="num">투입량</th><th>비고</th><th class="wo-act"></th>
-        </tr></thead>
-        <tbody id="woRows"></tbody>
-      </table></div>
-      <p class="note">
-        한 줄이 투입 자재 한 개예요. 같은 작업지시서의 줄에는 <b>채번코드·지시일·제품구분·제품명·생산량이 똑같이</b> 표시돼요.
-        채번코드를 누르면 아래에 그 작업지시서 1건이 보여요.<br>
-        <b>제품구분</b>: <b>제품</b>(완성품) · <b>반제품</b>(중간 단계이지만 따로 팔거나 보관할 수 있는 것) · <b>재공품</b>(아직 공정 중인 것).<br>
-        채번코드는 <b>작업-연도-월-순번</b>이에요. 지시일의 연·월 기준으로 달마다 001번부터 매기고, 한 번 붙은 번호는 바뀌지 않아요.
-        지운 작업지시서의 번호는 다시 쓰지 않고, 지시일을 다른 달로 바꾸면 그 달의 새 번호가 붙어요.
-      </p>
-    </section>
-
-    <!-- 1건 보기 -->
-    <section class="panel" id="woDocPanel" hidden>
-      <h2 id="woDocTitle">작업지시서 1건</h2>
-      <div class="doc" id="woDoc"></div>
-    </section>
-  </div>
-  </div>
 
   <!-- 법인결산 -->
-  <div id="tab-closing" hidden>
+  <div id="tab-closing">
   <div class="warn" id="kindWarn" hidden></div>
 
 
@@ -246,69 +139,30 @@
 <!-- 모든 화면 데이터 연동 규칙 (새 화면도 반드시 이 파일을 불러오세요) -->
 <script src="ledger-sync.js"></script>
 <script>
+// 예전 주소(closing.html#cost / #cost-wo / #cost-wo=ID)로 오면 분리된 🏭 원가계산 화면(cost.html)으로 보내요
+(function () {
+  var h = location.hash;
+  if (h.indexOf("#cost") === 0) location.replace("cost.html" + (h.indexOf("#cost-wo") === 0 ? "#" + h.slice(6) : ""));
+})();
 (function () {
   "use strict";
+  // 법인결산 — 저장하는 데이터는 없고, 다른 화면의 원본(easyLedger.*)을 읽어서 결산 순서와 지금 상태를 보여줘요.
   var $ = function (id) { return document.getElementById(id); };
   var KIND = { corp: "법인사업자", indiv: "개인사업자" };
   var TAX = { general: "일반과세", simple: "간이과세", exempt: "면세" };
-  function num(n) { return Math.round(n).toLocaleString("ko-KR"); }
-  function won(n) { return num(n) + "원"; }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
   function bizText(b) { return b ? (b.name || "상호 미입력") + " · " + KIND[b.kind] + " · " + TAX[b.tax] : "사업자 정보는 매입매출장에서 입력하세요"; }
-  // 기간 (공통 기간 막대: ledger-sync.js). 법인결산은 고른 기간이 끝나는 해를 사업연도로 봐요.
-  var bar = LedgerSync.periodBar($("periodBar"), { mode: "month", onChange: function () { render(); } });
-  function inRange(d) { var r = bar.range(); return d && d >= r.from && d <= r.to; }
+  // 기간 (공통 기간 막대: ledger-sync.js). 고른 기간이 끝나는 해를 사업연도로 봐요.
+  var bar = LedgerSync.periodBar($("periodBar"), { mode: "year", onChange: function () { render(); } });
   function fiscalYear() { return +bar.range().to.slice(0, 4); }
-  var easy = { business: null, entries: [] }, journal = [];
-  // 원본 데이터 다시 읽기
+  var easy = { business: null, entries: [] };
   function reload() {
     var d = LedgerSync.read(LedgerSync.KEYS.easy, null);
     easy = (d && Array.isArray(d.entries)) ? d : { business: null, entries: [] };
-    var j = LedgerSync.read(LedgerSync.KEYS.journalEntries, []);
-    journal = Array.isArray(j) ? j : [];
-    loadWO();
-    // 고치던 작업지시서가 다른 화면에서 지워졌으면 폼을 비운다
-    if (typeof woEditId !== "undefined" && woEditId && !wo.orders.some(function (x) { return x.id === woEditId; })) {
-      resetWoForm();
-      woMsg("고치던 작업지시서가 다른 화면에서 지워졌어요.", true);
-    }
-  }
-  var COLS = [
-    ["buy", "원재료"], ["buy", "부재료"], ["buy", "상품"],
-    ["sale", "상품매출"], ["sale", "제품매출"], ["sale", "반제품매출"]
-  ];
-  function renderCost() {
-    // 고른 기간에 들어가는 달을 차례로 (예: 2026-11, 2026-12)
-    var r = bar.range(), months = [], y = +r.from.slice(0, 4), mo = +r.from.slice(5, 7);
-    while (y * 100 + mo <= +r.to.slice(0, 4) * 100 + +r.to.slice(5, 7)) {
-      months.push(y + "-" + (mo < 10 ? "0" : "") + mo);
-      if (++mo > 12) { mo = 1; y++; }
-    }
-    var m = {}, tot = COLS.map(function () { return 0; });
-    months.forEach(function (k) { m[k] = COLS.map(function () { return 0; }); });
-    easy.entries.forEach(function (e) {
-      var bd = LedgerSync.bookDate(e); // 매출·매입으로 잡히는 날 (세금계산서 작성일자). 미발행은 ""
-      if (!inRange(bd)) return;
-      var row = m[bd.slice(0, 7)];
-      COLS.forEach(function (c, ci) {
-        if (e.type === c[0] && e.category === c[1]) { row[ci] += +e.supply || 0; tot[ci] += +e.supply || 0; }
-      });
-    });
-    $("cRaw").textContent = won(tot[0]);
-    $("cSub").textContent = won(tot[1]);
-    $("cGoods").textContent = won(tot[2]);
-    $("cProd").textContent = won(tot[4] + tot[5]);
-    $("monthTitle").textContent = "월별 재료·상품 입고와 매출 · " + bar.text();
-    function cells(arr) {
-      return arr.map(function (v) { return '<td class="num' + (v ? "" : " zero") + '">' + num(v) + "</td>"; }).join("");
-    }
-    $("monthRows").innerHTML = months.map(function (k) {
-      return "<tr><td>" + k.slice(0, 4) + "년 " + (+k.slice(5)) + "월</td>" + cells(m[k]) + "</tr>";
-    }).join("") + (months.length > 1 ? '<tr class="total"><td>합계</td>' + cells(tot) + "</tr>" : "");
   }
   function renderClosing() {
     var b = easy.business;
@@ -326,581 +180,25 @@
       ["매출채권·매입채무 잔액 확인", '<a href="journal.html">일반분개장 → 🤝 거래처원장</a>',
         "외상매출금(108)·외상매입금(251) 거래처별 잔액 확인"],
       ["재고 실사 · 기말 재고 확정", '<a href="inventory.html#count">재고 관리 → 📋 실사등록</a> · <a href="inventory.html#adjust">⚖️ 재고조정</a>', "실사수량 등록 후 차이를 재고조정으로 반영 (단가는 보완 예정)"],
-      ["원가계산 · 매출원가 확정", '<a href="#cost">원가계산 탭</a> · <a href="#cost-wo">작업지시서</a>',
+      ["원가계산 · 매출원가 확정", '<a href="cost.html">🏭 원가계산</a> · <a href="cost.html#wo">📋 작업지시서</a>',
         "준비 중"],
       ["결산 정리분개 (감가상각 등)", '<a href="journal.html">일반분개장</a>', "준비 중 (지금은 전표 직접 입력)"],
       ["부가세 정리", '<a href="vat.html">부가가치세 신고</a>', "준비 중"],
-      ["법인세비용 계산", "법인결산 탭", "준비 중"],
-      ["재무제표 작성", "법인결산 탭", "준비 중"]
+      ["법인세비용 계산", "법인결산", "준비 중"],
+      ["재무제표 작성", "법인결산", "준비 중"]
     ];
     $("steps").innerHTML = steps.map(function (s, i) {
       return "<tr><td>" + (i + 1) + "</td><td>" + esc(s[0]) + "</td><td>" + s[1] + "</td><td>" + esc(s[2]) + "</td></tr>";
     }).join("");
   }
-  // ---------- 작업지시서 ----------
-  // 원본: easyLedger.workOrders = { seq: { "2026-12": 마지막 순번 }, orders: [ 작업지시서 ] }
-  // 작업지시서 1건 = 만드는 것 1개(제품·반제품·재공품) + 생산량 + 투입 자재 여러 줄
-  var WO_KEY = LedgerSync.KEYS.workOrders;
-  var wo = { seq: {}, orders: [] };
-  var PKIND = { prod: "제품", semi: "반제품", wip: "재공품" };
-  var MKIND = { raw: "원재료", sub: "부재료", semi: "반제품", wip: "재공품" };
-  // "예시 넣어 보기" 버튼으로 넣는 예시 (작업지시서가 하나도 없을 때만)
-  var WO_EXAMPLES = [
-    { date: "2026-12-02", pkind: "prod", product: "딸기잼 500g", qty: 1000, unit: "개", lines: [
-      { kind: "raw", name: "딸기",          qty: 300,  unit: "kg", note: "" },
-      { kind: "raw", name: "설탕",          qty: 200,  unit: "kg", note: "" },
-      { kind: "raw", name: "레몬즙",        qty: 5,    unit: "L",  note: "" },
-      { kind: "sub", name: "유리병 500g",   qty: 1000, unit: "개", note: "" },
-      { kind: "sub", name: "병뚜껑",        qty: 1000, unit: "개", note: "" },
-      { kind: "sub", name: "라벨 스티커",   qty: 1000, unit: "장", note: "" }
-    ] },
-    { date: "2026-12-05", pkind: "prod", product: "원목 스툴", qty: 50, unit: "개", lines: [
-      { kind: "raw", name: "원목 판재(참나무)", qty: 100, unit: "장", note: "" },
-      { kind: "sub", name: "목재용 나사",       qty: 800, unit: "개", note: "" },
-      { kind: "sub", name: "목재 도료",         qty: 10,  unit: "L",  note: "2회 칠" },
-      { kind: "sub", name: "포장 박스",         qty: 50,  unit: "개", note: "" }
-    ] },
-    { date: "2026-12-09", pkind: "prod", product: "딸기잼 500g", qty: 500, unit: "개", lines: [
-      { kind: "raw", name: "딸기",          qty: 150,  unit: "kg", note: "" },
-      { kind: "raw", name: "설탕",          qty: 100,  unit: "kg", note: "" },
-      { kind: "raw", name: "레몬즙",        qty: 2.5,  unit: "L",  note: "" },
-      { kind: "sub", name: "유리병 500g",   qty: 500,  unit: "개", note: "" },
-      { kind: "sub", name: "병뚜껑",        qty: 500,  unit: "개", note: "" },
-      { kind: "sub", name: "라벨 스티커",   qty: 500,  unit: "장", note: "추가 생산분" }
-    ] },
-    { date: "2026-12-11", pkind: "wip", product: "딸기 퓨레", qty: 200, unit: "kg", lines: [
-      { kind: "raw", name: "딸기",          qty: 220,  unit: "kg", note: "세척·분쇄" },
-      { kind: "raw", name: "설탕",          qty: 20,   unit: "kg", note: "" },
-      { kind: "sub", name: "보관 용기 10kg", qty: 20,  unit: "개", note: "다음 공정까지 보관" }
-    ] },
-    { date: "2026-12-14", pkind: "semi", product: "스툴 다리 세트", qty: 200, unit: "세트", lines: [
-      { kind: "raw", name: "원목 각재(참나무)", qty: 60,  unit: "장", note: "재단" },
-      { kind: "sub", name: "사포 #220",         qty: 40,  unit: "장", note: "" },
-      { kind: "sub", name: "목공용 본드",       qty: 2,   unit: "kg", note: "" }
-    ] },
-    // 앞 작업에서 만든 재공품(작업-2026-12-004 딸기 퓨레)을 투입해 제품을 만드는 예시
-    { date: "2026-12-16", pkind: "prod", product: "딸기잼 500g", qty: 400, unit: "개", lines: [
-      { kind: "wip", name: "딸기 퓨레",     qty: 200, unit: "kg", note: "앞 작업에서 만든 재공품" },
-      { kind: "raw", name: "설탕",          qty: 60,  unit: "kg", note: "" },
-      { kind: "sub", name: "유리병 500g",   qty: 400, unit: "개", note: "" },
-      { kind: "sub", name: "병뚜껑",        qty: 400, unit: "개", note: "" },
-      { kind: "sub", name: "라벨 스티커",   qty: 400, unit: "장", note: "" }
-    ] },
-    // 앞 작업에서 만든 반제품(작업-2026-12-005 스툴 다리 세트)을 투입해 제품을 만드는 예시
-    { date: "2026-12-18", pkind: "prod", product: "원목 스툴", qty: 40, unit: "개", lines: [
-      { kind: "semi", name: "스툴 다리 세트",    qty: 40,  unit: "세트", note: "앞 작업에서 만든 반제품" },
-      { kind: "raw",  name: "원목 판재(참나무)", qty: 40,  unit: "장", note: "앉는 판" },
-      { kind: "sub",  name: "목재용 나사",       qty: 640, unit: "개", note: "" },
-      { kind: "sub",  name: "목재 도료",         qty: 8,   unit: "L",  note: "" }
-    ] }
-  ];
-
-  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function parseQty(s) { var n = parseFloat(String(s == null ? "" : s).replace(/,/g, "")); return isNaN(n) ? 0 : n; }
-  function fmtQty(n) { return Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 3 }); }
-  function qtyText(n, unit) { return fmtQty(n) + (unit ? " " + unit : ""); }
-
-  // 채번: 작업-YYYY-MM-NNN (지시일 기준). 이 지시서의 연월과 맞으면 순번, 아니면 0
-  function woSeq(o) {
-    var m = /^작업-(\d{4}-\d{2})-(\d+)$/.exec(o.code || "");
-    return (m && m[1] === String(o.date).slice(0, 7)) ? parseInt(m[2], 10) : 0;
-  }
-  function woNextCode(date) {
-    var k = String(date).slice(0, 7);
-    wo.seq[k] = (wo.seq[k] || 0) + 1;
-    var s = String(wo.seq[k]);
-    while (s.length < 3) s = "0" + s;
-    return "작업-" + k + "-" + s;
-  }
-  function loadWO() {
-    var d = LedgerSync.read(WO_KEY, null);
-    wo = (d && Array.isArray(d.orders)) ? d : { seq: {}, orders: [] };
-    if (!wo.seq || typeof wo.seq !== "object") wo.seq = {};
-    // 순번 기록이 실제 번호보다 작으면 맞춰 둔다 (번호가 겹치지 않도록)
-    wo.orders.forEach(function (o) {
-      var n = woSeq(o), k = String(o.date).slice(0, 7);
-      if (n && (wo.seq[k] || 0) < n) wo.seq[k] = n;
-    });
-    resolveWoItems();
-  }
-  // 품목코드가 있으면 제품명·자재명은 품목 등록(easyLedger.items)에서 그때그때 찾아요 (원본은 한 곳)
-  function resolveWoItems() {
-    wo.orders.forEach(function (o) {
-      var p = o.pcode ? LedgerSync.findItem(o.pcode) : null;
-      if (p) o.product = p.name;
-      (o.lines || []).forEach(function (l) {
-        var it = l.code ? LedgerSync.findItem(l.code) : null;
-        if (it) l.name = it.name;
-      });
-    });
-  }
-  // 저장할 때는 품목 등록에서 가져온 이름을 빼요 (복사본을 만들지 않기)
-  function dropCopiedWo(k, v) {
-    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-    var drop = (v.pcode && LedgerSync.findItem(v.pcode)) ? "product" : (v.code && v.kind && LedgerSync.findItem(v.code)) ? "name" : null;
-    if (!drop) return v;
-    var o = {}; Object.keys(v).forEach(function (x) { if (x !== drop) o[x] = v[x]; }); return o;
-  }
-  function saveWO() {
-    try { localStorage.setItem(WO_KEY, JSON.stringify(wo, dropCopiedWo)); }
-    catch (e) { woMsg("저장 공간이 부족해서 저장하지 못했어요.", true); return false; }
-    LedgerSync.markSeen();
-    return true;
-  }
-  function byWoCode(a, b) {
-    var ma = String(a.code).slice(3, 10), mb = String(b.code).slice(3, 10);
-    if (ma !== mb) return ma < mb ? -1 : 1;
-    return woSeq(a) - woSeq(b);
-  }
-  function woMsg(text, err) { $("woMsg").textContent = text || ""; $("woMsg").className = "wo-msg" + (err ? " err" : ""); }
-
-  // ----- 입력 폼 -----
-  var woEditId = null;
-  var woLines = [];
-  function blankLine(kind) { return { kind: kind || "raw", code: "", name: "", qty: "", unit: "", note: "" }; }
-  // 품목구분 → 제품구분 / 자재 구분
-  var P_GROUP = { "제품": "prod", "반제품": "semi" };
-  var M_GROUP = { "원재료": "raw", "부재료": "sub", "반제품": "semi" };
-  // 품목코드 확인. 반환: { ok, item, kind, msg }
-  function checkCode(code, map, what) {
-    code = String(code || "").trim();
-    if (!code) return { ok: true, item: null };
-    var it = LedgerSync.findItem(code);
-    if (!it) return { ok: false, msg: "등록되지 않은 품목코드예요" };
-    if (!map[it.group]) return { ok: false, item: it, msg: it.group + "은(는) " + what + "(으)로 쓸 수 없어요" };
-    return { ok: true, item: it, kind: map[it.group] };
-  }
-  var freeProduct = "";
-  function syncPcode() {
-    var r = checkCode($("woPcode").value, P_GROUP, "제품"), fp = $("woProduct"), coded = !!(r.ok && r.item);
-    if (coded) { if (!fp.readOnly) freeProduct = fp.value; fp.value = r.item.name; $("woKind").value = r.kind; }
-    else if (fp.readOnly) fp.value = freeProduct;
-    fp.readOnly = coded; $("woKind").disabled = coded;
-    $("woPcodeHint").textContent = r.ok ? (r.item ? "✓ " + r.item.group : "") : "⚠️ " + r.msg;
-    $("woPcodeHint").className = "wo-hint" + (r.ok ? "" : " err");
-  }
-  // 자재 줄의 품목코드 → 자재 구분·자재명 (그 줄의 칸만 바꿔서 입력 중 커서가 튀지 않게)
-  function syncLineCode(i) {
-    var l = woLines[i], tr = $("woLineRows").rows[i];
-    var r = checkCode(l.code, M_GROUP, "투입 자재"), coded = !!(r.ok && r.item);
-    if (coded) { if (!l._coded) l._free = l.name; l.name = r.item.name; l.kind = r.kind; }
-    else if (l._coded) l.name = l._free || "";
-    l._coded = coded;
-    if (!tr) return;
-    var nm = tr.querySelector('input[data-f="name"]'), kd = tr.querySelector('select[data-f="kind"]'), hint = tr.querySelector(".wo-hint");
-    nm.value = l.name; nm.readOnly = coded; kd.value = l.kind; kd.disabled = coded;
-    hint.textContent = r.ok ? "" : "⚠️ " + r.msg;
-  }
-  function renderWoLines() {
-    $("woLineRows").innerHTML = woLines.map(function (l, i) {
-      return '<tr><td class="num">' + (i + 1) + "</td>" +
-        '<td><select data-i="' + i + '" data-f="kind">' + Object.keys(MKIND).map(function (k) {
-          return '<option value="' + k + '"' + (l.kind === k ? " selected" : "") + ">" + MKIND[k] + "</option>";
-        }).join("") + "</select></td>" +
-        '<td><input data-i="' + i + '" data-f="code" list="woCodeListM" autocomplete="off" value="' + esc(l.code || "") + '" placeholder="선택"><div class="wo-hint err"></div></td>' +
-        '<td><input data-i="' + i + '" data-f="name" list="woNameList" value="' + esc(l.name) + '" placeholder="예: 딸기"></td>' +
-        '<td><input data-i="' + i + '" data-f="qty" inputmode="decimal" value="' + esc(l.qty) + '" placeholder="0"></td>' +
-        '<td><input data-i="' + i + '" data-f="unit" list="woUnitList" value="' + esc(l.unit) + '" placeholder="kg"></td>' +
-        '<td><input data-i="' + i + '" data-f="note" value="' + esc(l.note) + '"></td>' +
-        '<td><button class="small danger" data-del-line="' + i + '"' + (woLines.length < 2 ? " disabled" : "") + ">줄 삭제</button></td></tr>";
-    }).join("");
-    woLines.forEach(function (l, i) { syncLineCode(i); });
-    fillCodeLists();
-  }
-  // 품목코드 자동완성: 제품 칸은 제품·반제품, 자재 줄은 원재료·부재료·반제품
-  function fillCodeLists() {
-    var all = LedgerSync.itemList();
-    function opts(map) {
-      return all.filter(function (x) { return map[x.group]; }).map(function (x) {
-        return '<option value="' + esc(x.code) + '">' + esc(x.group + " · " + x.name) + "</option>";
-      }).join("");
-    }
-    $("woCodeListP").innerHTML = opts(P_GROUP);
-    $("woCodeListM").innerHTML = opts(M_GROUP);
-  }
-  function resetWoForm() {
-    woEditId = null;
-    var d = new Date();
-    $("woDate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    $("woKind").value = "prod";
-    $("woPcode").value = ""; $("woProduct").value = ""; freeProduct = ""; syncPcode();
-    $("woQty").value = ""; $("woUnit").value = "개";
-    woLines = [blankLine("raw"), blankLine("sub")];
-    $("woFormTitle").textContent = "작업지시서 입력";
-    $("woSave").textContent = "+ 작업지시서 저장";
-    $("woCancel").hidden = true;
-    renderWoLines();
-  }
-  // ----- 마감 (재고 관리 마감일까지의 작업지시서는 고칠 수 없어요 — 생산입고·생산출고 수량이 바뀌지 않도록) -----
-  function invClosed(d) { return LedgerSync.isClosed("inventory", d); }
-  function invClosedMsg() { return "재고 관리가 " + LedgerSync.closedDate("inventory") + "까지 마감되어"; }
-  function editWo(id) {
-    var o = wo.orders.filter(function (x) { return x.id === id; })[0];
-    if (!o) return;
-    if (invClosed(o.date)) { woMsg(invClosedMsg() + " " + o.code + "는 고칠 수 없어요.", true); return; }
-    woEditId = id;
-    $("woDate").value = o.date; $("woKind").value = o.pkind;
-    $("woPcode").value = o.pcode || ""; $("woProduct").readOnly = false; $("woProduct").value = o.product; syncPcode();
-    $("woQty").value = fmtQty(o.qty); $("woUnit").value = o.unit || "";
-    woLines = o.lines.map(function (l) { return { kind: l.kind, code: l.code || "", name: l.name, qty: fmtQty(l.qty), unit: l.unit || "", note: l.note || "" }; });
-    $("woFormTitle").textContent = "작업지시서 수정 · " + o.code;
-    $("woSave").textContent = "수정 저장";
-    $("woCancel").hidden = false;
-    woMsg("");
-    renderWoLines();
-    $("woFormPanel").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-  function saveWoForm() {
-    var date = $("woDate").value, product = $("woProduct").value.trim(), qty = parseQty($("woQty").value);
-    if (!date) { woMsg("지시일을 넣어 주세요.", true); $("woDate").focus(); return; }
-    if (!product) { woMsg("제품명을 넣어 주세요.", true); $("woProduct").focus(); return; }
-    if (!(qty > 0)) { woMsg("생산량을 넣어 주세요.", true); $("woQty").focus(); return; }
-    var pc = checkCode($("woPcode").value, P_GROUP, "제품");
-    if (!pc.ok) { woMsg("제품 품목코드: " + pc.msg, true); $("woPcode").focus(); return; }
-    var oldO = woEditId ? wo.orders.filter(function (x) { return x.id === woEditId; })[0] : null;
-    if ((oldO && invClosed(oldO.date)) || invClosed(date)) { woMsg(invClosedMsg() + " " + (oldO && invClosed(oldO.date) ? "이 작업지시서는 고칠 수 없어요." : date + "에는 저장할 수 없어요."), true); return; }
-    var lines = [];
-    for (var i = 0; i < woLines.length; i++) {
-      var l = woLines[i], name = String(l.name).trim();
-      var lc = checkCode(l.code, M_GROUP, "투입 자재");
-      if (!lc.ok) { woMsg((i + 1) + "번 줄 품목코드: " + lc.msg, true); return; }
-      if (!name) continue; // 자재명이 빈 줄은 저장하지 않음
-      var q = parseQty(l.qty);
-      if (!(q > 0)) { woMsg((i + 1) + "번 줄의 투입량을 넣어 주세요.", true); return; }
-      var line = { kind: l.kind, name: name, qty: q, unit: String(l.unit).trim(), note: String(l.note).trim() };
-      if (lc.item) line.code = lc.item.code; // 품목코드 (자재명은 저장 때 빼고, 읽을 때 찾아요)
-      lines.push(line);
-    }
-    if (!lines.length) { woMsg("투입 자재를 한 줄 이상 넣어 주세요.", true); return; }
-    var o = { id: woEditId || newId(), date: date, pkind: $("woKind").value, product: product, qty: qty, unit: $("woUnit").value.trim(), lines: lines };
-    if (pc.item) o.pcode = pc.item.code; // 품목코드 (제품명은 저장 때 빼고, 읽을 때 찾아요)
-    var msg;
-    if (woEditId) {
-      var idx = -1;
-      wo.orders.forEach(function (x, k) { if (x.id === woEditId) idx = k; });
-      if (idx < 0) { woMsg("이 작업지시서는 다른 화면에서 지워져서 저장하지 못했어요.", true); resetWoForm(); return; }
-      o.code = wo.orders[idx].code;
-      if (!woSeq(o)) o.code = woNextCode(date); // 다른 달로 옮기면 그 달의 새 번호
-      wo.orders[idx] = o;
-      msg = "수정했어요 · " + o.code;
-    } else {
-      o.code = woNextCode(date);
-      wo.orders.push(o);
-      msg = "저장했어요 · " + o.code;
-    }
-    if (!saveWO()) { loadWO(); return; }
-    resetWoForm();
-    woMsg(msg);
-    woDocId = o.id;
-    renderWorkOrders();
-  }
-  function deleteWo(id) {
-    var o = wo.orders.filter(function (x) { return x.id === id; })[0];
-    if (!o) return;
-    if (invClosed(o.date)) { woMsg(invClosedMsg() + " " + o.code + "는 지울 수 없어요.", true); return; }
-    if (!confirm(o.code + " " + o.product + " 작업지시서를 지울까요?\n지운 번호는 다시 쓰지 않아요.")) return;
-    wo.orders = wo.orders.filter(function (x) { return x.id !== id; });
-    if (!saveWO()) { loadWO(); return; }
-    if (woEditId === id) resetWoForm();
-    if (woDocId === id) woDocId = null;
-    woMsg("지웠어요 · " + o.code);
-    renderWorkOrders();
-  }
-  function loadExamples() {
-    if (wo.orders.length) return;
-    WO_EXAMPLES.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (x) {
-      var o = JSON.parse(JSON.stringify(x));
-      o.id = newId(); o.code = woNextCode(o.date);
-      wo.orders.push(o);
-    });
-    if (!saveWO()) { loadWO(); return; }
-    bar.set({ mode: "month", year: 2026, month: 12 });
-    render();
-    woMsg("예시 " + WO_EXAMPLES.length + "건을 넣었어요. 필요 없으면 지우세요.");
-  }
-
-  // ----- 리스트 -----
-  var woDocId = null;
-  function woFiltered() {
-    var q = $("woSearch").value.trim().toLowerCase();
-    return wo.orders.filter(function (o) {
-      if (!inRange(o.date)) return false;
-      if (q) {
-        var hay = (o.code + " " + o.product + " " + o.lines.map(function (l) { return l.name; }).join(" ")).toLowerCase();
-        if (hay.indexOf(q) < 0) return false;
-      }
-      return true;
-    }).sort(byWoCode);
-  }
-  function renderWorkOrders() {
-    $("woListTitle").textContent = "작업지시서 리스트 · " + bar.text();
-
-    // 자동완성: 제품명·자재명 (앞에서 만든 반제품·재공품을 자재로 고르기 쉽게)
-    var names = {};
-    wo.orders.forEach(function (o) { names[o.product] = 1; o.lines.forEach(function (l) { names[l.name] = 1; }); });
-    $("woNameList").innerHTML = Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
-
-    var list = woFiltered();
-    var html = "";
-    list.forEach(function (w, gi) {
-      w.lines.forEach(function (l, li) {
-        // 같은 작업지시서의 모든 줄에 채번코드·지시일·제품구분·제품명·생산량을 똑같이 표시
-        html += '<tr class="g' + (gi % 2) + (li === 0 ? " first" : "") + '">' +
-          '<td class="code"><a data-doc="' + esc(w.id) + '">' + esc(w.code) + "</a></td>" +
-          "<td>" + esc(w.date) + "</td>" +
-          '<td><span class="mtag ' + w.pkind + '">' + PKIND[w.pkind] + "</span></td>" +
-          '<td class="prod">' + esc(w.product) + "</td>" +
-          '<td class="num prod">' + qtyText(w.qty, w.unit) + "</td>" +
-          '<td class="num">' + (li + 1) + "</td>" +
-          '<td><span class="mtag ' + l.kind + '">' + MKIND[l.kind] + "</span></td>" +
-          "<td>" + esc(l.name) + "</td>" +
-          '<td class="num">' + qtyText(l.qty, l.unit) + "</td>" +
-          "<td>" + esc(l.note) + "</td>" +
-          '<td class="wo-act">' + (li === 0
-            ? (invClosed(w.date) ? '<span title="' + invClosedMsg() + ' 고칠 수 없어요 (재고 관리에서 마감 취소 후 가능)">🔒 마감</span>'
-              : '<button class="small" data-wo-edit="' + esc(w.id) + '">수정</button> <button class="small danger" data-wo-del="' + esc(w.id) + '">삭제</button>')
-            : "") + "</td></tr>";
-      });
-    });
-    if (!list.length) {
-      html = '<tr><td colspan="11" class="empty">' + bar.text() + "에는 작업지시서가 없어요." +
-        (wo.orders.length ? "" : '<br><br><button id="woExample">예시 ' + WO_EXAMPLES.length + "건 넣어 보기</button>") + "</td></tr>";
-    }
-    $("woRows").innerHTML = html;
-
-    // 1건 보기
-    var w = woDocId ? wo.orders.filter(function (x) { return x.id === woDocId; })[0] : null;
-    $("woDocPanel").hidden = !w;
-    if (w) {
-      $("woDocTitle").textContent = "작업지시서 1건 · " + w.code;
-      $("woDoc").innerHTML =
-        '<div class="doc-head">' +
-          '<div><div class="t">채번코드</div><div class="v">' + esc(w.code) + "</div></div>" +
-          '<div><div class="t">지시일</div><div class="v">' + esc(w.date) + "</div></div>" +
-          '<div><div class="t">제품구분</div><div class="v"><span class="mtag ' + w.pkind + '">' + PKIND[w.pkind] + "</span></div></div>" +
-          '<div><div class="t">제품명</div><div class="v">' + esc(w.product) + "</div></div>" +
-          '<div><div class="t">생산량</div><div class="v">' + qtyText(w.qty, w.unit) + "</div></div>" +
-        "</div>" +
-        '<div class="table-wrap"><table><thead><tr><th class="num">줄</th><th>자재 구분</th><th>자재명</th><th class="num">투입량</th><th>비고</th></tr></thead><tbody>' +
-        w.lines.map(function (l, i) {
-          return '<tr><td class="num">' + (i + 1) + '</td><td><span class="mtag ' + l.kind + '">' + MKIND[l.kind] + "</span></td><td>" +
-            esc(l.name) + '</td><td class="num">' + qtyText(l.qty, l.unit) + "</td><td>" + esc(l.note) + "</td></tr>";
-        }).join("") + "</tbody></table></div>";
-    }
-  }
-  function exportWoCsv() {
-    var list = woFiltered();
-    if (!list.length) { woMsg("내보낼 작업지시서가 없어요.", true); return; }
-    function cell(v) {
-      var s = String(v == null ? "" : v);
-      if (/^[=+\-@]/.test(s)) s = "'" + s;
-      if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
-      return s;
-    }
-    var rows = [["채번코드", "지시일", "제품구분", "제품명", "생산량", "생산단위", "줄", "자재구분", "자재명", "투입량", "투입단위", "비고"]];
-    list.forEach(function (w) {
-      w.lines.forEach(function (l, i) {
-        rows.push([w.code, w.date, PKIND[w.pkind], w.product, w.qty, w.unit, i + 1, MKIND[l.kind], l.name, l.qty, l.unit, l.note]);
-      });
-    });
-    var blob = new Blob(["\uFEFF" + rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n")], { type: "text/csv;charset=utf-8" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "작업지시서_" + bar.text().replace(/\s/g, "") + ".csv";
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 100);
-  }
-
-  // ----- 이벤트 -----
-  $("woLineRows").addEventListener("input", function (e) {
-    var el = e.target, i = el.dataset.i;
-    if (i == null) return;
-    woLines[+i][el.dataset.f] = el.value;
-    if (el.dataset.f === "code") syncLineCode(+i);
-  });
-  $("woLineRows").addEventListener("change", function (e) {
-    var el = e.target, i = el.dataset.i;
-    if (i == null) return;
-    woLines[+i][el.dataset.f] = el.value;
-  });
-  $("woLineRows").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-del-line]");
-    if (!b || woLines.length < 2) return;
-    woLines.splice(+b.dataset.delLine, 1);
-    renderWoLines();
-  });
-  $("woAddLine").addEventListener("click", function () {
-    var last = woLines[woLines.length - 1];
-    woLines.push(blankLine(last ? last.kind : "raw"));
-    renderWoLines();
-    var inputs = $("woLineRows").querySelectorAll('input[data-f="name"]');
-    if (inputs.length) inputs[inputs.length - 1].focus();
-  });
-  $("woPcode").addEventListener("input", syncPcode);
-  $("woQty").addEventListener("blur", function () { var n = parseQty(this.value); if (n) this.value = fmtQty(n); });
-  $("woSave").addEventListener("click", saveWoForm);
-  $("woCancel").addEventListener("click", function () { resetWoForm(); woMsg(""); });
-  $("woSearch").addEventListener("input", renderWorkOrders);
-  $("woCsv").addEventListener("click", exportWoCsv);
-  $("woRows").addEventListener("click", function (e) {
-    var ed = e.target.closest("[data-wo-edit]"), dl = e.target.closest("[data-wo-del]"), dc = e.target.closest("[data-doc]");
-    if (e.target.id === "woExample") { loadExamples(); return; }
-    if (ed) editWo(ed.dataset.woEdit);
-    else if (dl) deleteWo(dl.dataset.woDel);
-    else if (dc) { woDocId = dc.dataset.doc; renderWorkOrders(); $("woDocPanel").scrollIntoView({ behavior: "smooth", block: "start" }); }
-  });
-  resetWoForm();
-
-  // ---------- 탭 (주소 끝 #closing / #cost / #cost-wo 로도 열 수 있어요) ----------
-  var tab = "closing", sub = "sum", pendingWoEdit = null;
-  function readHash() {
-    var h = location.hash;
-    // 다른 화면에서 'closing.html#cost-wo=작업지시서ID'로 오면 그 작업지시서를 수정 화면으로 연다
-    if (h.indexOf("#cost-wo=") === 0) { tab = "cost"; sub = "wo"; pendingWoEdit = decodeURIComponent(h.slice(9)); }
-    else if (h === "#cost-wo") { tab = "cost"; sub = "wo"; }
-    else if (h === "#cost") { tab = "cost"; sub = "sum"; }
-    else tab = "closing";
-  }
-  function setTab(name, subName) {
-    tab = name;
-    if (subName) sub = subName;
-    document.querySelectorAll("#tabs button").forEach(function (x) { x.classList.toggle("on", x.dataset.tab === tab); });
-    document.querySelectorAll("#subtabs button").forEach(function (x) { x.classList.toggle("on", x.dataset.sub === sub); });
-    $("tab-cost").hidden = tab !== "cost";
-    $("tab-closing").hidden = tab !== "closing";
-    $("sub-sum").hidden = sub !== "sum";
-    $("sub-wo").hidden = sub !== "wo";
-    history.replaceState(null, "", "#" + (tab === "cost" && sub === "wo" ? "cost-wo" : tab));
-  }
-  $("tabs").addEventListener("click", function (e) {
-    var bt = e.target.closest("button[data-tab]");
-    if (bt) setTab(bt.dataset.tab);
-  });
-  $("subtabs").addEventListener("click", function (e) {
-    var bt = e.target.closest("button[data-sub]");
-    if (bt) setTab("cost", bt.dataset.sub);
-  });
-  function openPendingWo() {
-    if (!pendingWoEdit) return;
-    var id = pendingWoEdit; pendingWoEdit = null;
-    if (wo.orders.some(function (x) { return x.id === id; })) editWo(id);
-    else woMsg("그 작업지시서를 찾지 못했어요. 이미 지워졌을 수 있어요.", true);
-  }
-  window.addEventListener("hashchange", function () { readHash(); setTab(tab); openPendingWo(); });
-  readHash();
-  setTab(tab);
-
   function render() {
     $("bizLabel").textContent = bizText(easy.business);
-    renderCost();
-    renderWorkOrders();
     renderClosing();
   }
   // 다른 화면에서 데이터가 바뀌면 다시 읽어서 그린다
-  LedgerSync.onChange(function () { reload(); render(); syncPcode(); renderWoLines(); }); // 품목 등록이 바뀌면 입력 중인 칸도 새 이름으로
-  // ---------- 엑셀 양식 받기 · 엑셀 업로드 (ledger-sync.js 공통) ----------
-  // 작업지시서를 easyLedger.workOrders에 추가해요 (채번코드 자동). 원가 집계·재무제표는 계산 결과라 올리지 않아요.
-  function revKind(o) { var r = {}; Object.keys(o).forEach(function (k) { r[o[k]] = k; }); return r; }
-  LedgerSync.excelTools({
-    file: "작업지시서",
-    notice: "원가 집계·법인결산은 다른 자료에서 계산되므로 작업지시서만 올려요. 채번코드(작업-연-월-순번)는 자동으로 붙어요.",
-    guide: ["※ 작업지시서 1건 = 만드는 것 1개 + 투입 자재 여러 줄이에요. 자재 한 줄 = 엑셀 한 행으로 적고, 같은 작업지시서의 행에는 '묶음번호'를 똑같이 적어요.",
-      "※ 지시일·제품구분·제품·생산량·단위는 묶음의 첫 행에만 적어도 돼요 (같은 묶음의 다음 행은 비워도 첫 행 값을 써요)."],
-    sheets: [{
-      name: "작업지시서", note: "자재 한 줄 = 한 행. 같은 작업지시서는 묶음번호를 같게",
-      cols: [
-        { h: "묶음번호", req: true, text: true, note: "같은 작업지시서끼리 같은 번호 (1, 2, 3… 아무 글자나 돼요. 저장되지는 않아요)", ex: "1", w: 9 },
-        { h: "지시일", req: true, text: true, note: "작업 지시 날짜 (채번·생산입고·생산출고 기준)", ex: "2026-12-05", w: 12 },
-        { h: "제품구분", note: "제품 / 반제품 / 재공품. 제품 품목코드를 적으면 비워도 돼요", ex: "제품", w: 9 },
-        { h: "제품 품목코드", text: true, note: "🏷️ 품목 등록의 제품·반제품 코드. 적으면 제품명·제품구분 자동", ex: "FG-001", w: 13 },
-        { h: "제품명", note: "제품 품목코드가 없을 때 직접 적는 이름", ex: "딸기잼 500g", w: 18 },
-        { h: "생산량", req: true, note: "0보다 큰 숫자 (= 생산입고)", ex: 1000, w: 9 },
-        { h: "단위", note: "생산량 단위 (비우면 개)", ex: "개", w: 7 },
-        { h: "자재구분", note: "원재료 / 부재료 / 반제품 / 재공품. 자재 품목코드를 적으면 비워도 돼요", ex: "원재료", w: 9 },
-        { h: "자재 품목코드", text: true, note: "🏷️ 품목 등록의 원재료·부재료·반제품 코드. 적으면 자재명·자재구분 자동", ex: "RM-001", w: 13 },
-        { h: "자재명", note: "자재 품목코드가 없을 때 직접 적는 이름", ex: "딸기", w: 16 },
-        { h: "투입량", req: true, note: "0보다 큰 숫자 (= 생산출고)", ex: 300, w: 9 },
-        { h: "자재단위", note: "예: kg", ex: "kg", w: 8 },
-        { h: "비고", note: "자재 줄 비고", ex: "", w: 18 }
-      ],
-      examples: [
-        ["1", "2026-12-05", "제품", "", "딸기잼 500g", 1000, "개", "원재료", "", "딸기", 300, "kg", ""],
-        ["1", "", "", "", "", "", "", "부재료", "", "설탕", 150, "kg", ""],
-        ["1", "", "", "", "", "", "", "부재료", "", "유리병", 1000, "개", ""],
-        ["2", "2026-12-06", "반제품", "", "딸기 시럽", 200, "L", "원재료", "", "딸기", 100, "kg", "1차 가공"]
-      ]
-    }],
-    refs: function () {
-      return [{ name: "품목목록", head: ["품목코드", "품목구분", "품목명"], widths: [14, 10, 24],
-        rows: LedgerSync.itemList().map(function (x) { return [x.code, x.group, x.name]; }) }];
-    },
-    upload: function (book) {
-      var X = LedgerSync.xl, errors = [], groups = [], byKey = {}, PK = revKind(PKIND), MK = revKind(MKIND);
-      (book.rows("작업지시서") || []).forEach(function (r) {
-        var key = X.str(r["묶음번호"]);
-        if (!key) { errors.push("[작업지시서] " + r._row + "행: 묶음번호를 적어 주세요"); return; }
-        if (!byKey[key]) { byKey[key] = { key: key, rows: [] }; groups.push(byKey[key]); }
-        byKey[key].rows.push(r);
-      });
-      var orders = [];
-      groups.forEach(function (g) {
-        var f = g.rows[0], at = "[작업지시서] 묶음 " + g.key + " (" + f._row + "행): ", n = errors.length;
-        function first(h) { for (var i = 0; i < g.rows.length; i++) if (X.str(g.rows[i][h]) !== "") return g.rows[i][h]; return ""; }
-        var date = X.date(first("지시일"));
-        if (!date) errors.push(at + (date === "" ? "지시일을 적어 주세요" : "지시일을 날짜로 읽을 수 없어요"));
-        else if (invClosed(date)) errors.push(at + invClosedMsg() + " 지시일 " + date + "인 작업지시서는 올릴 수 없어요");
-        var pcode = X.str(first("제품 품목코드")), pk = X.str(first("제품구분")) ? PK[X.str(first("제품구분"))] : null, product = X.str(first("제품명")), pit = null;
-        if (X.str(first("제품구분")) && !pk) errors.push(at + "제품구분은 제품·반제품·재공품 중 하나로 적어 주세요");
-        if (pcode) {
-          var c = checkCode(pcode, P_GROUP, "제품");
-          if (!c.ok) errors.push(at + "제품 품목코드 " + pcode + ": " + c.msg); else { pit = c.item; pk = c.kind; product = c.item.name; }
-        }
-        if (!pk && !pcode) pk = "prod";
-        if (!product) errors.push(at + "제품명 또는 제품 품목코드를 적어 주세요");
-        var qty = X.num(first("생산량"));
-        if (qty == null || isNaN(qty) || qty <= 0) errors.push(at + "생산량을 0보다 큰 숫자로 적어 주세요");
-        var lines = [];
-        g.rows.forEach(function (r) {
-          var la = "[작업지시서] " + r._row + "행: ", ln = errors.length;
-          var mcode = X.str(r["자재 품목코드"]), mk = X.str(r["자재구분"]) ? MK[X.str(r["자재구분"])] : null, name = X.str(r["자재명"]), mit = null;
-          if (X.str(r["자재구분"]) && !mk) errors.push(la + "자재구분은 원재료·부재료·반제품·재공품 중 하나로 적어 주세요");
-          if (mcode) {
-            var c2 = checkCode(mcode, M_GROUP, "투입 자재");
-            if (!c2.ok) errors.push(la + "자재 품목코드 " + mcode + ": " + c2.msg); else { mit = c2.item; mk = c2.kind; name = c2.item.name; }
-          }
-          if (!mk && !mcode) mk = "raw";
-          if (!name) errors.push(la + "자재명 또는 자재 품목코드를 적어 주세요");
-          var q = X.num(r["투입량"]);
-          if (q == null || isNaN(q) || q <= 0) errors.push(la + "투입량을 0보다 큰 숫자로 적어 주세요");
-          if (errors.length === ln) {
-            var line = { kind: mk, name: name, qty: q, unit: X.str(r["자재단위"]), note: X.str(r["비고"]) };
-            if (mit) line.code = mit.code;
-            lines.push(line);
-          }
-        });
-        if (errors.length === n) {
-          var o = { id: newId(), date: date, pkind: pk, product: product, qty: qty, unit: X.str(first("단위")) || "개", lines: lines };
-          if (pit) o.pcode = pit.code;
-          orders.push(o);
-        }
-      });
-      return {
-        errors: errors, count: orders.length,
-        summary: "작업지시서 " + orders.length + "건 (자재 " + orders.reduce(function (t, o) { return t + o.lines.length; }, 0) + "줄)",
-        apply: function () {
-          loadWO(); // 그 사이 다른 탭에서 바뀌었을 수 있으니 원본을 다시 읽고 추가
-          orders.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (o) { o.code = woNextCode(o.date); wo.orders.push(o); });
-          if (!saveWO()) throw new Error("저장 공간이 부족해요");
-          loadWO(); render();
-          return "작업지시서 " + orders.length + "건을 추가했어요 (채번코드 자동).";
-        }
-      };
-    }
-  });
-
+  LedgerSync.onChange(function () { reload(); render(); });
   reload();
   render();
-  openPendingWo();
 })();
 </script>
 </body>
