@@ -146,6 +146,22 @@
       "body :where(select,input:not([type=checkbox]):not([type=radio]):not(.vin)):not(#ledgerNav *){height:32px;box-sizing:border-box}" +
       "body :is(.lp-seg button,.seg button):not(#ledgerNav *){border-radius:0}" +
       "body .codebox{font-size:13px;line-height:1.4;padding:6px 8px;min-height:32px;box-sizing:border-box;border-radius:6px}" +
+      // ---- 모든 화면 공통 디자인 (사용자 요청 "모든 메뉴 화면을 같은 디자인으로") ----
+      // 글꼴·바탕·본문 폭·머리줄·화면 전환 메뉴·패널 모양을 한 곳에서 정해요. 화면마다 따로 바꾸지 말 것.
+      "body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:#f5f7fa;color:#1f2933}" +
+      "body>main{max-width:1240px;margin:0 auto;padding:20px 20px 48px;box-sizing:border-box}" +
+      "body>header{background:#fff;border-bottom:1px solid #e4e7eb;padding:14px 20px}" +
+      "body>header h1{font-size:20px;font-weight:700;margin:0;line-height:1.4}" +
+      "body>header .biz{color:#616e7c;font-size:15px}" +
+      // 본문 맨 위 화면 전환(하위 메뉴): 같은 자리·같은 모양, 아래 구분선
+      "body main>.viewnav,body main>.subtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid #e4e7eb}" +
+      // 메뉴·탭에서 고른 버튼은 모든 화면에서 같은 색 (어두운 남색)
+      "body :is(.viewnav,.subtabs,.tabs) button:is(.on,[aria-pressed=true]){background:#1f2933;color:#fff;border-color:#1f2933}" +
+      "body :is(.viewnav,.subtabs,.tabs) button{background:#fff;color:#1f2933;border:1px solid #e4e7eb}" +
+      "body :is(.viewnav,.subtabs,.tabs) button:not(.on):not([aria-pressed=true]):hover{background:#eef2f6}" +
+      // 패널(흰 상자)
+      "body .panel{background:#fff;border:1px solid #e4e7eb;border-radius:12px}" +
+      "body .panel h2{font-size:18px;font-weight:700}" +
       "@media print{#ledgerNav{display:none}}";
     document.head.appendChild(css);
     var nav = document.createElement("nav");

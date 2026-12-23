@@ -4,28 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>일반분개장 - 매입매출장</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* 레이아웃: 상단 어두운 바 + 탭, 아래 최대 1240px 작업 영역. 입력은 본문+보조 패널 2열, 좁으면 1열 */
 :root{
-  --bg:#f5f7fa; --panel:#FFFFFF; --sub:#F6F7F4; --ink:#16181D; --muted:#4A505B; --line:#D9DCE1; --line2:#E6E8EB;
-  --bar:#16181D; --barInk:#FFFFFF; --barMuted:#B9BEC7;
+  --bg:#f5f7fa; --panel:#FFFFFF; --sub:#F6F7F4; --ink:#1f2933; --muted:#616e7c; --line:#e4e7eb; --line2:#E6E8EB;
+  --bar:#1f2933; --barInk:#FFFFFF; --barMuted:#B9BEC7;
   --dr:#1F4FA8; --cr:#A04A0B; --ok:#1D6B3A; --okBg:#E4F0E8; --warn:#8A3A06; --errBg:#FBEAE0;
-  --btn:#16181D; --btnInk:#FFFFFF; --focus:#1F4FA8;
-  --sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --btn:#1f2933; --btnInk:#FFFFFF; --focus:#1F4FA8;
+  --sans:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --mono:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121417; --panel:#1B1E23; --sub:#22262C; --ink:#E9EBEE; --muted:#A9B0BA; --line:#343A42; --line2:#2A2F36;
-  --bar:#0B0C0E; --barInk:#FFFFFF; --barMuted:#9AA1AB;
-  --dr:#8FB0F0; --cr:#F0A672; --ok:#7FCB98; --okBg:#1C3024; --warn:#F0A672; --errBg:#3A2418;
-  --btn:#E9EBEE; --btnInk:#121417; --focus:#8FB0F0; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#121417; --panel:#1B1E23; --sub:#22262C; --ink:#E9EBEE; --muted:#A9B0BA; --line:#343A42; --line2:#2A2F36;
-  --bar:#0B0C0E; --barInk:#FFFFFF; --barMuted:#9AA1AB;
-  --dr:#8FB0F0; --cr:#F0A672; --ok:#7FCB98; --okBg:#1C3024; --warn:#F0A672; --errBg:#3A2418;
-  --btn:#E9EBEE; --btnInk:#121417; --focus:#8FB0F0; color-scheme:dark}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
 *{box-sizing:border-box}
 /* 상단: 매입매출장과 같은 모양 (흰 머리줄 + 제목·사업자 정보, 아래 버튼형 화면 전환) */
 header{background:#fff;border-bottom:1px solid #e4e7eb;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#1f2933;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.5}
